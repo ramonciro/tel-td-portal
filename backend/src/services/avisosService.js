@@ -328,12 +328,33 @@ async function calcular(user, empresaId) {
   return out;
 }
 
-async function sincronizar(user, empresaId, { forcar = false } = {}) {
+// Quem já sincronizou há pouco recebe o sino na hora e a atualização roda por trás; a primeira
+// vez (ou depois de muito tempo longe) espera, para o sino nunca nascer vazio/desatualizado.
+const SEGUNDO_PLANO_ATE_MS = 30 * 60 * 1000;
+const sincEmAndamento = new Set(); // usuarioId com atualização rodando
+const impl = { executar: executarSincronizacao }; // trocável nos testes
+
+async function sincronizar(user, empresaId, { forcar = false, segundoPlano = false } = {}) {
   const agora = Date.now();
-  if (!forcar && agora - (ultimaSync.get(user.id) || 0) < SYNC_MIN_MS) return;
+  const anterior = ultimaSync.get(user.id) || 0;
+  if (!forcar && agora - anterior < SYNC_MIN_MS) return;
+  if (sincEmAndamento.has(user.id)) return; // já tem uma atualização rodando para esta pessoa
   ultimaSync.set(user.id, agora);
   if (ultimaSync.size > 5000) ultimaSync.clear();
 
+  sincEmAndamento.add(user.id);
+  const trabalho = Promise.resolve()
+    .then(() => impl.executar(user, empresaId))
+    .finally(() => sincEmAndamento.delete(user.id));
+
+  if (segundoPlano && !forcar && anterior && agora - anterior < SEGUNDO_PLANO_ATE_MS) {
+    trabalho.catch((e) => console.error("[avisos] atualizar em segundo plano:", e.message || e));
+    return;
+  }
+  await trabalho;
+}
+
+async function executarSincronizacao(user, empresaId) {
   const ativos = await calcular(user, empresaId);
   for (const a of ativos) {
     // A ordem das atribuições importa: lido_em é decidido com os valores ANTIGOS.
@@ -375,4 +396,5 @@ async function marcarTodosLidos(user) {
   await pool.query("UPDATE avisos SET lido_em = NOW() WHERE usuario_id = ? AND lido_em IS NULL AND resolvido_em IS NULL", [user.id]);
 }
 
-module.exports = { sincronizar, listar, marcarLido, marcarTodosLidos, calcular, registrarFonte, _resumoEmpresa: resumoEmpresa, _limparCacheResumo: () => { cacheResumo.clear(); resumoEmAndamento.clear(); } };
+module.exports = { sincronizar, listar, marcarLido, marcarTodosLidos, calcular, registrarFonte, _resumoEmpresa: resumoEmpresa, _limparCacheResumo: () => { cacheResumo.clear(); resumoEmAndamento.clear(); },
+  _impl: impl, _zerarSincronizacao: () => { ultimaSync.clear(); sincEmAndamento.clear(); } };

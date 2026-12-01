@@ -8,7 +8,9 @@ const router = express.Router();
 
 router.get("/", async (req, res) => {
   try {
-    await svc.sincronizar(req.user, req.empresaId ?? null, { forcar: req.query.atualizar === "1" });
+    // Abrir o sino (atualizar=1) espera a conta; a consulta automática a cada 5 min responde na hora e atualiza por trás.
+    const abrindo = req.query.atualizar === "1";
+    await svc.sincronizar(req.user, req.empresaId ?? null, { forcar: abrindo, segundoPlano: !abrindo });
     res.json(await svc.listar(req.user));
   } catch (e) {
     console.error("[avisos] listar:", e.message);

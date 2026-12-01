@@ -3331,6 +3331,22 @@ app.get("/api/admin/saude", authRequired, requireSuperAdmin, async (req, res) =>
     const jobs = await registroJobs.resumoDosJobs();
     const erros = registroJobs.errosRecentes();
     const migracoes = await statusMigracoes();
+    // Diagnóstico só de leitura: tabela "schema_migrations" que já existia no banco antes das migrações numeradas (não é do portal).
+    let tabelaDesconhecida = null;
+    try {
+      const [linhasT] = await pool.query(
+        `SELECT TABLE_ROWS AS linhas, CREATE_TIME AS criada_em, ENGINE AS motor FROM information_schema.TABLES
+          WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schema_migrations' LIMIT 1`
+      );
+      const t = linhasT[0];
+      if (t) {
+        const [cols] = await pool.query(
+          `SELECT COLUMN_NAME AS nome, COLUMN_TYPE AS tipo FROM information_schema.COLUMNS
+            WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'schema_migrations' ORDER BY ORDINAL_POSITION`
+        );
+        tabelaDesconhecida = { nome: "schema_migrations", linhas: Number(t.linhas || 0), criada_em: t.criada_em, motor: t.motor, colunas: cols.map((c) => `${c.nome} ${c.tipo}`) };
+      }
+    } catch (_) { /* diagnóstico opcional */ }
 
     let backupSituacao = "desligado";
     if (bk.configurado) {
@@ -3368,6 +3384,7 @@ app.get("/api/admin/saude", authRequired, requireSuperAdmin, async (req, res) =>
         latencia_ms: latenciaMs,
         migracoes: snap.migracoes,
         migracoes_detalhe: migracoes,
+        tabela_desconhecida: tabelaDesconhecida,
         ultima_falha_em: snap.ultima_falha_em,
         ultimo_erro: snap.ultimo_erro,
       },

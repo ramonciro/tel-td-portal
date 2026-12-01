@@ -162,6 +162,13 @@ export default function SaudePage() {
                     {dados.banco.migracoes_detalhe.legado ? ` · legado rodou em ${fmtDuracao(dados.banco.migracoes_detalhe.legado.duracao_ms)}` : ""}
                   </div>
                 )}
+                {dados.banco.tabela_desconhecida && (
+                  <div style={cardSub}>
+                    Tabela “{dados.banco.tabela_desconhecida.nome}” (não é do portal): {dados.banco.tabela_desconhecida.linhas} linha(s)
+                    {dados.banco.tabela_desconhecida.criada_em ? ` · criada em ${fmtDataHora(dados.banco.tabela_desconhecida.criada_em)}` : ""}
+                    {" · colunas: "}{dados.banco.tabela_desconhecida.colunas.join(", ")}
+                  </div>
+                )}
                 {dados.banco.migracoes_detalhe && dados.banco.migracoes_detalhe.legado && dados.banco.migracoes_detalhe.legado.avisos > 0 && (
                   <div style={{ ...cardSub, color: colors.warningText }}>
                     ⚠ {dados.banco.migracoes_detalhe.legado.avisos} passo(s) das migrações antigas não concluíram e seguiram: {dados.banco.migracoes_detalhe.legado.detalhe}
