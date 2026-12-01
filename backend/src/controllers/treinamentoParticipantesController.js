@@ -8,6 +8,7 @@ const { garantirUsuarioTreinando } = require("../services/provisionamentoUsuario
 const { condicaoIdentidade } = require("../lib/identidadeTreinando");
 const { ehSubtipoAvaliacaoTecnica } = require("../lib/subtipos");
 const { registrarAuditoria } = require("../services/auditoria");
+const { criarCanonizador } = require("../services/unificarSupervisoresService");
 const { aplicarEliminacaoPorFaltas, ehMotivoEliminacao } = require("../services/eliminacaoFaltasService");
 const { recontarParticipantesDasTurmas } = require("../services/turmaRegras");
 
@@ -430,6 +431,8 @@ async function importarParticipantesExcel(req, res) {
     const pessoasVinculadasPorEscolha = new Set();
     let linhasLidas = 0;
     const ignoradas = [];
+    // Supervisor da planilha: grafia diferente do cadastro ("Amilis" x "Âmilis") grava a do cadastro.
+    const canonizarSupervisor = await criarCanonizador(await empresaRealDoTreinamento(db, treinamento_id));
     try {
       await conn.beginTransaction();
 
@@ -527,7 +530,7 @@ async function importarParticipantesExcel(req, res) {
             escolhida ? (pessoa.matricula || matriculaLinha) : matriculaLinha,
             clienteLinha,
             String(linha.turma || "").trim(),
-            String(linha.supervisor || "").trim(),
+            canonizarSupervisor(String(linha.supervisor || "")),
             String(linha.operacao || "").trim() || anteriorLinha.operacao,
             String(linha.data_admissao || "").trim() ? formatExcelDateToMySQL(linha.data_admissao) : anteriorLinha.data_admissao,
             // Coluna opcional na planilha — a maioria dos modelos hoje em

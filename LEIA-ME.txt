@@ -1,17 +1,37 @@
-PACOTE 11 - O10: resposta antiga não sobrescreve a nova ao trocar filtro rápido (só frontend)
+PACOTE 12 - Supervisor duplicado nas turmas ("Âmilis" / "Amilis", "Zainá" / "Zaina")
 
-PROBLEMA: ao trocar o filtro de cliente/operação/período várias vezes seguidas, a resposta de uma
-consulta mais lenta e mais antiga podia chegar depois e sobrescrever a tela com dados do filtro anterior.
+CAUSA: o supervisor é gravado como TEXTO na turma, nos participantes e nas jornadas. Quando uma grafia
+diferente entra (planilha de participantes, texto colado, cadastro de usuário renomeado), filtros e
+relatórios passam a mostrar duas pessoas.
 
-O QUE MUDA
-- services/api.js: apiFetch passa a repassar o cancelamento (AbortController) sem tratá-lo como queda de
-  conexão (a faixa "portal indisponível" não acende). Nova função foiCancelada(erro).
-- app/dashboard/page.js: a consulta principal (/dashboard/treinamentos) e o painel de capacidade
-  cancelam a consulta anterior a cada troca de filtro.
-- app/capacidade/page.js: o carregamento dos indicadores e o scorecard por instrutor idem.
-- Presenças (app/presencas/page.js) não precisou de mudança: carrega a lista uma vez e filtra na tela.
+O QUE O PACOTE FAZ (2 partes: limpar o que já existe e impedir que volte)
 
-TESTES: simulação com fetch falso (cancelada não acende a faixa; queda real continua acendendo;
-numa corrida entre uma resposta lenta e uma rápida, a tela fica com a mais nova) e npm run build ok.
+1) LIMPAR O QUE JÁ EXISTE - nova tela /admin/unificar-supervisores (só Super Admin; botão "Unificar
+   supervisores" em /admin)
+   - Mostra cada grupo de nomes que são a mesma pessoa (ignora acento, maiúscula/minúscula e espaço repetido),
+     com quantas turmas / participantes / jornadas usam cada grafia.
+   - Já deixa marcado o nome do cadastro de usuários (ou, na falta dele, a grafia acentuada). Você pode trocar.
+   - Só grava depois de você clicar em "Unificar" e confirmar. Tudo ou nada; cada ambiente separado (nunca
+     mistura ambientes); só aceita nomes que estão nas opções do grupo.
+   - Avisa se houver duas contas de supervisor com o mesmo nome no cadastro de usuários (essas não são
+     unificadas automaticamente: precisam ser resolvidas na tela de Usuários).
+   - Fica registrado na auditoria.
 
-COMO SUBIR: copie os 3 arquivos mantendo os caminhos e faça o commit. Só Vercel (frontend); sem migração.
+2) IMPEDIR QUE VOLTE
+   - Ao salvar uma turma e ao importar a planilha de participantes, se o supervisor digitado é o mesmo nome
+     de um supervisor cadastrado no ambiente (ignorando acento/maiúscula), grava a grafia do cadastro.
+     Nome sem cadastro correspondente é mantido (só limpa espaços); nunca bloqueia o salvamento.
+
+COMO USAR DEPOIS DE SUBIR: entre como Super Admin, abra Painel > Unificar supervisores, confira os grupos e
+clique em Unificar. Pode ser feito em partes (desmarcando grupos).
+
+ARQUIVOS
+ backend/src/lib/nomesPessoas.js (novo)
+ backend/src/services/unificarSupervisoresService.js (novo)
+ backend/src/index.js (rotas GET/POST /api/admin/unificar-supervisores + gancho ao salvar turma)
+ backend/src/controllers/treinamentoParticipantesController.js (gancho na importação)
+ backend/tests/unificar-supervisores.test.js (novo, 10 testes)
+ frontend/app/admin/unificar-supervisores/page.js (novo)
+ frontend/app/admin/page.js (botão)
+
+Suíte: 95 testes passando, lint limpo, build do frontend ok. Sem migração.

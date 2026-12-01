@@ -119,6 +119,9 @@ export default function AdminPage() {
               <button style={btnConsolidado} onClick={() => router.push("/admin/saude")}>
                 🩺 Saúde do sistema
               </button>
+              <button style={btnConsolidado} onClick={() => router.push("/admin/unificar-supervisores")}>
+                🧹 Unificar supervisores
+              </button>
               <button style={btnConsolidado} onClick={() => router.push("/admin/consolidado")}>
                 📊 Visão consolidada
               </button>

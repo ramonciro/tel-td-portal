@@ -1138,6 +1138,11 @@ async function sanitizarEscritaTreinamento(data, req, ctx) {
   if ("carga_horaria" in dados) {
     dados.carga_horaria = normalizarCargaHoraria(dados.carga_horaria);
   }
+  // Supervisor (01/12/2026): digitado/colado com outra grafia vira o nome do cadastro ("Amilis" -> "Âmilis").
+  if (typeof dados.supervisor === "string" && dados.supervisor.trim()) {
+    const canoniza = await require("./services/unificarSupervisoresService").criarCanonizador(ctx?.antes?.empresa_id ?? req?.empresaId ?? null);
+    dados.supervisor = canoniza(dados.supervisor);
+  }
   vazioParaNulo(dados, ["valor_passagem_vt", "presenca_minima_pct", "necessidade_id", "sala_id"]);
 
   // Modalidade (04/11/2026): a coluna é a fonte. Vem do campo `modalidade` ou, por compatibilidade com
@@ -3321,6 +3326,32 @@ app.get(
 // versão no ar, banco, backup, último disparo de cada job agendado e os últimos erros do servidor.
 // Nada aqui altera dados. Os registros de jobs ficam na tabela sistema_jobs (sobrevivem a reinícios);
 // os erros recentes ficam em memória (zeram a cada reinício, e a tela avisa desde quando valem).
+// Unificar supervisor duplicado (01/12/2026) — só o Super Admin. GET mostra os grupos ("Âmilis"/"Amilis"), POST grava
+// o nome escolhido em todas as variantes do grupo (tudo ou nada, sem cruzar ambientes). Ver unificarSupervisoresService.js.
+app.get("/api/admin/unificar-supervisores", authRequired, requireSuperAdmin, async (req, res) => {
+  try {
+    return res.json({ ok: true, ...(await require("./services/unificarSupervisoresService").analisar()) });
+  } catch (error) {
+    console.error("[unificar-supervisores] analisar:", error.message);
+    return res.status(500).json({ ok: false, message: "Não foi possível analisar os nomes dos supervisores." });
+  }
+});
+app.post("/api/admin/unificar-supervisores", authRequired, requireSuperAdmin, async (req, res) => {
+  try {
+    const r = await require("./services/unificarSupervisoresService").aplicar(req.body?.decisoes);
+    registrarAuditoria({
+      usuario: req.user, acao: "editar", entidade: "supervisor_unificado", entidadeId: null,
+      resumo: `${req.user?.nome || "Alguém"} unificou ${r.unificados} nome(s) de supervisor: ${r.detalhe.map((d) => `${d.variantes.join(" / ")} → ${d.canonico}`).join("; ").slice(0, 400)}`,
+      ip: req.ip,
+    });
+    return res.json({ ok: true, ...r });
+  } catch (error) {
+    if (error.status) return res.status(error.status).json({ ok: false, message: error.message });
+    console.error("[unificar-supervisores] aplicar:", error.message);
+    return res.status(500).json({ ok: false, message: "Não foi possível unificar os nomes. Nada foi alterado." });
+  }
+});
+
 app.get("/api/admin/saude", authRequired, requireSuperAdmin, async (req, res) => {
   try {
     const inicioSonda = Date.now();
