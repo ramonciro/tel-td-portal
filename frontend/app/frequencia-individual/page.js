@@ -7,6 +7,7 @@ import SectionCard from "../../components/SectionCard";
 import StatCard from "../../components/StatCard";
 import { apiFetch } from "../../services/api";
 import { formatDateBR, parseLocalDate } from "../../lib/date";
+import { mesmoNome, opcoesUnicas } from "../../lib/nomes";
 
 function fmt(n) {
   return new Intl.NumberFormat("pt-BR").format(Number(n || 0));
@@ -83,8 +84,7 @@ export default function FrequenciaIndividualPage() {
   const itens = Array.isArray(dados?.itens) ? dados.itens : [];
 
   const clientesOptions = useMemo(() => {
-    const lista = [...new Set(itens.map((item) => item.cliente).filter(Boolean))];
-    return lista.sort((a, b) => String(a).localeCompare(String(b), "pt-BR"));
+    return opcoesUnicas(itens.map((item) => item.cliente));
   }, [itens]);
 
   const itensFiltrados = useMemo(() => {
@@ -95,7 +95,7 @@ export default function FrequenciaIndividualPage() {
 
       const matchRisco = filtroRisco === "todos" || risco === filtroRisco;
       const matchCliente =
-        filtroCliente === "todos" || String(item.cliente || "") === filtroCliente;
+        filtroCliente === "todos" || mesmoNome(item.cliente, filtroCliente);
 
       const alvoBusca = [
         item.treinando_nome,

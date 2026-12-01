@@ -4,6 +4,7 @@ const { tenantScopeFor } = require("../lib/tenantScope");
 const { modalidadeDaTurma } = require("../lib/modalidade");
 const { npsUnificadoSql } = require("../lib/npsFonte");
 const { mapaAdicionais, adicionaisDisponiveis, todosOsInstrutores } = require("../lib/instrutoresTurma");
+const { criarOpcoes, chaveNome, melhorRotulo } = require("../lib/nomesPessoas");
 
 // Pacote Superintendente (24/09/2026): o Dashboard é leitura pura (nenhum
 // endpoint deste arquivo grava nada) — cross-tenant liberado por inteiro
@@ -406,16 +407,17 @@ async function getDashboardTreinamentos(req, res) {
 
     // opções de filtro sempre construídas de baseRows (não filteredRows)
     // evita que selecionar um filtro esvazie as opções dos outros
-    const clientesSet = new Set();
-    const instrutoresSet = new Set();
-    const supervisoresSet = new Set();
+    // Opções sem repetir o mesmo nome com grafia diferente ("Âmilis" x "Amilis"): o banco já filtra ignorando acento.
+    const clientesSet = criarOpcoes();
+    const instrutoresSet = criarOpcoes();
+    const supervisoresSet = criarOpcoes();
     const statusSet = new Set();
     const modalidadeSet = new Set();
 
     for (const row of baseRows) {
       if (row.cliente && row.cliente !== "Sem cliente") clientesSet.add(row.cliente);
       todosOsInstrutores(row.instrutor, adicionaisPorTurma.get(Number(row.id)) || []).forEach((nm) => instrutoresSet.add(nm));
-      if (row.supervisor && String(row.supervisor).trim()) supervisoresSet.add(String(row.supervisor).trim());
+      supervisoresSet.add(row.supervisor);
       const modalidade = modalidadeDaTurma(row);
       // Ver statusCanonicoDaTurma acima — mesma fonte usada pelo filtro, para
       // as opções deste dropdown sempre baterem com o que o filtro de fato
@@ -430,12 +432,14 @@ async function getDashboardTreinamentos(req, res) {
 
     for (const row of enriched) {
       const cliente = row.cliente || "Sem cliente";
+      const chaveCliente = chaveNome(cliente);
       const p = row.presenca;
 
-      if (!byCliente.has(cliente)) {
-        byCliente.set(cliente, { cliente, total_turmas: 0, total_treinados: 0, presentes: 0, pendentes: 0, ausentes: 0, justificados: 0 });
+      if (!byCliente.has(chaveCliente)) {
+        byCliente.set(chaveCliente, { cliente, total_turmas: 0, total_treinados: 0, presentes: 0, pendentes: 0, ausentes: 0, justificados: 0 });
       }
-      const c = byCliente.get(cliente);
+      const c = byCliente.get(chaveCliente);
+      c.cliente = melhorRotulo(c.cliente, cliente);
       c.total_turmas += 1;
       c.total_treinados += p.baseParticipantes;
       c.presentes += p.diasPresente;
@@ -447,10 +451,12 @@ async function getDashboardTreinamentos(req, res) {
       // os totais acima (cliente, KPIs) contam a turma uma vez só.
       const nomesInstrutor = todosOsInstrutores(row.instrutor, row.instrutores_adicionais || []);
       for (const instrutor of (nomesInstrutor.length ? nomesInstrutor : ["Sem instrutor"])) {
-        if (!byInstrutor.has(instrutor)) {
-          byInstrutor.set(instrutor, { instrutor, total_turmas: 0, total_treinados: 0, presentes: 0, ausentes: 0 });
+        const chaveInstr = chaveNome(instrutor);
+        if (!byInstrutor.has(chaveInstr)) {
+          byInstrutor.set(chaveInstr, { instrutor, total_turmas: 0, total_treinados: 0, presentes: 0, ausentes: 0 });
         }
-        const i = byInstrutor.get(instrutor);
+        const i = byInstrutor.get(chaveInstr);
+        i.instrutor = melhorRotulo(i.instrutor, instrutor);
         i.total_turmas += 1;
         i.total_treinados += p.baseParticipantes;
         i.presentes += p.diasPresente;
@@ -590,14 +596,14 @@ async function getDashboardTreinamentos(req, res) {
         horas_treinadas: n(horasTreinadas),
         horas_ministradas: n(horasMinistradas),
         carga_horaria_total: n(cargaHorariaTotal),
-        clientes_ativos: Array.from(clientesSet).filter((item) => item && item !== "Sem cliente").length,
-        clientes_com_treinamento: Array.from(clientesSet).filter((item) => item && item !== "Sem cliente").length,
+        clientes_ativos: clientesSet.lista().filter((item) => item && item !== "Sem cliente").length,
+        clientes_com_treinamento: clientesSet.lista().filter((item) => item && item !== "Sem cliente").length,
         gap_previstos_vs_treinados: gapPrevistosVsTreinados,
       },
       filtros: {
-        clientes: Array.from(clientesSet).filter(Boolean).sort((a, b) => String(a).localeCompare(String(b), "pt-BR")),
-        instrutores: Array.from(instrutoresSet).filter(Boolean).sort((a, b) => String(a).localeCompare(String(b), "pt-BR")),
-        supervisores: Array.from(supervisoresSet).filter(Boolean).sort((a, b) => String(a).localeCompare(String(b), "pt-BR")),
+        clientes: clientesSet.lista().filter(Boolean).sort((a, b) => String(a).localeCompare(String(b), "pt-BR")),
+        instrutores: instrutoresSet.lista().filter(Boolean).sort((a, b) => String(a).localeCompare(String(b), "pt-BR")),
+        supervisores: supervisoresSet.lista().filter(Boolean).sort((a, b) => String(a).localeCompare(String(b), "pt-BR")),
         // item já vem em Title Case de statusCanonicoDaTurma — value e label
         // são o mesmo texto de propósito (o filtro compara pelo texto exato).
         status: Array.from(statusSet)

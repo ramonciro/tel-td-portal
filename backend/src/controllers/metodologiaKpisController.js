@@ -1,5 +1,6 @@
 const db = require("../lib/db");
 const { resumoPorJornada } = require("../lib/jornadaPresencaResumo");
+const { chaveNome, melhorRotulo } = require("../lib/nomesPessoas");
 
 // KPIs do Ambiente Metodologia (20/09/2026) — implementa o framework
 // acordado com o Ramon em claude/framework-kpis-metodologia-2026-09-20.md:
@@ -105,12 +106,15 @@ async function obterKpis(req, res) {
       const cliente =
         String(r.cliente_jornada || "").trim() || String(r.cliente_participante || "").trim() || "Sem cliente";
       const chavePessoa = r.pessoa_id ? `p${r.pessoa_id}` : `j${r.id}`;
-      if (!pessoasPorCliente.has(cliente)) pessoasPorCliente.set(cliente, new Set());
-      pessoasPorCliente.get(cliente).add(chavePessoa);
+      const chaveCli = chaveNome(cliente);
+      if (!pessoasPorCliente.has(chaveCli)) pessoasPorCliente.set(chaveCli, { cliente, pessoas: new Set() });
+      const gp = pessoasPorCliente.get(chaveCli);
+      gp.cliente = melhorRotulo(gp.cliente, cliente);
+      gp.pessoas.add(chavePessoa);
       pessoasTotal.add(chavePessoa);
     }
     const coberturaPorCliente = Array.from(pessoasPorCliente.entries())
-      .map(([cliente, set]) => ({ cliente, pessoas: set.size }))
+      .map(([, g]) => ({ cliente: g.cliente, pessoas: g.pessoas.size }))
       .sort((a, b) => b.pessoas - a.pessoas || a.cliente.localeCompare(b.cliente, "pt-BR"));
     const totalCobertura = pessoasTotal.size;
 

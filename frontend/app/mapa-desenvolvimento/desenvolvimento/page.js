@@ -11,6 +11,7 @@ import PainelPessoa from "./PainelPessoa";
 import { apiFetch } from "../../../services/api";
 import { colors, radius } from "../../../lib/theme";
 import { STATUS_ETAPA, AVALIACAO, FAROL_COR, btnPrimario, btnSecundario, entrada, rotulo, painel, dica, acoes, vazio, avisoErro, avisoOk, selo, fmtNum } from "./estilos";
+import { mesmoNome, opcoesUnicas } from "../../../lib/nomes";
 
 // Mapa de Desenvolvimento → Desenvolvimento por etapa (Fase 2, 16/10/2026).
 // Matriz participante × etapas da jornada: status, avaliação, horas e % da
@@ -77,11 +78,11 @@ export default function DesenvolvimentoJornadasPage() {
   }, [carregar]);
 
   const jornadaAtual = jornadas.find((j) => String(j.id) === jornadaId);
-  const turmas = useMemo(() => (dados ? Array.from(new Set(dados.participantes.map((p) => p.turma).filter(Boolean))).sort() : []), [dados]);
+  const turmas = useMemo(() => (dados ? opcoesUnicas(dados.participantes.map((p) => p.turma)) : []), [dados]);
   const linhas = useMemo(() => {
     if (!dados) return [];
     const b = filtros.busca.trim().toLowerCase();
-    return dados.participantes.filter((p) => (!b || `${p.nome} ${p.matricula || ""}`.toLowerCase().includes(b)) && (!filtros.turma || p.turma === filtros.turma));
+    return dados.participantes.filter((p) => (!b || `${p.nome} ${p.matricula || ""}`.toLowerCase().includes(b)) && (!filtros.turma || mesmoNome(p.turma, filtros.turma)));
   }, [dados, filtros]);
 
   async function verPrevia() {

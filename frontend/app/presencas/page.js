@@ -13,6 +13,7 @@ import {
   estiloBadgeStatus,
   estiloBadgeClassificacao,
 } from "../../lib/theme";
+import { mesmoNome, opcoesUnicas } from "../../lib/nomes";
 
 /* ═══════════════════════════════════════════════
    UTILITÁRIOS
@@ -286,8 +287,7 @@ export default function GestaoPresencasPage() {
 
   /* ── opções de cliente ── */
   const clientesOptions = useMemo(() => {
-    const lista = [...new Set(turmas.map((t) => t.cliente).filter(Boolean))];
-    return lista.sort((a, b) => String(a).localeCompare(String(b), "pt-BR"));
+    return opcoesUnicas(turmas.map((t) => t.cliente));
   }, [turmas]);
 
   /* ── lista filtrada ── */
@@ -295,7 +295,7 @@ export default function GestaoPresencasPage() {
     const termo = busca.trim().toLowerCase();
     return turmas.filter((item) => {
       const okStatus   = filtroStatus === "todos" || item.statusTurma === filtroStatus;
-      const okCliente  = filtroCliente === "todos" || String(item.cliente || "") === filtroCliente;
+      const okCliente  = filtroCliente === "todos" || mesmoNome(item.cliente, filtroCliente);
       const okClassif  = !filtroClassificacao || (item.classificacao === filtroClassificacao && item.statusTurma !== "Sem treinandos");
       const alvo = [item.tema, item.cliente, item.instrutor, item.supervisor, item.publico]
         .filter(Boolean).join(" ").toLowerCase();

@@ -21,6 +21,7 @@ const { carregarTurmasEnriquecidas, parseHorasTexto } = require("./dashboardTrei
 const { todosOsInstrutores } = require("../lib/instrutoresTurma");
 const { npsUnificadoSql } = require("../lib/npsFonte");
 const { novoWorkbook, adicionarTabela, escreverTabela } = require("../lib/excelExport");
+const { chaveNome, melhorRotulo } = require("../lib/nomesPessoas");
 
 const CROSS = ["superintendente"];
 const n = (v) => Number(v || 0);
@@ -112,7 +113,7 @@ async function calcularMes(req, cliente, mes) {
   const media = (arr) => (arr.length ? r1(arr.reduce((x, y) => x + y, 0) / arr.length) : null);
 
   let horasTurma = 0, horasTrein = 0, participantes = 0, pres = 0, ause = 0, chamadasPend = 0;
-  const instrutores = new Set();
+  const instrutores = new Map(); // chave sem acento -> nome a exibir
   const turmas = turmasMes.map((t) => {
     const ch = parseHorasTexto(t.carga_horaria);
     const part = n(t.presenca?.baseParticipantes) || n(t.roster_total);
@@ -122,7 +123,7 @@ async function calcularMes(req, cliente, mes) {
     if (t.status_canonico === "Chamada pendente") chamadasPend += 1;
     // TBT: o resumo conta a ação uma vez (horas, participantes); os instrutores envolvidos são todos.
     const nomesInstrutores = todosOsInstrutores(t.instrutor, t.instrutores_adicionais || []);
-    nomesInstrutores.forEach((nm) => instrutores.add(nm));
+    nomesInstrutores.forEach((nm) => instrutores.set(chaveNome(nm), melhorRotulo(instrutores.get(chaveNome(nm)), nm)));
     const g = porTurma.get(Number(t.id));
     return {
       id: t.id, tema: t.tema, instrutor: nomesInstrutores.join(", "), inicio: i, fim: f, carga_horaria: ch,
@@ -159,7 +160,7 @@ async function calcularMes(req, cliente, mes) {
     kpis,
     turmas: turmas.sort((a, b) => String(a.fim).localeCompare(String(b.fim)) || String(a.tema).localeCompare(String(b.tema))),
     continuam: continuam.map((t) => ({ id: t.id, tema: t.tema, instrutor: todosOsInstrutores(t.instrutor, t.instrutores_adicionais || []).join(", "), fim: periodoDe(t).f })),
-    instrutores: [...instrutores].sort(),
+    instrutores: [...instrutores.values()].sort((a, b) => a.localeCompare(b, "pt-BR")),
     conteudo,
   };
 }

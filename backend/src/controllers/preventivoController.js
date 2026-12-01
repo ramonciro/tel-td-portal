@@ -11,7 +11,7 @@ const C = require("../services/preventivoCargaService");
 const R = require("../services/radarSemanalService");
 const Q = require("../services/preventivoQualidadeService");
 
-const chave = (s) => String(s || "").trim().toLowerCase();
+const { chaveNome: chave } = require("../lib/nomesPessoas"); // ignora acento, maiúscula e espaço repetido
 const erro = (res, status, msg) => res.status(status).json({ ok: false, message: msg, error: msg });
 
 function recorte(req) {

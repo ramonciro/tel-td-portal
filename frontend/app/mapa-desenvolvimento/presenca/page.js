@@ -13,6 +13,7 @@ import TrilhasJornada from "./TrilhasJornada";
 import { apiFetch, apiDownload } from "../../../services/api";
 import { colors } from "../../../lib/theme";
 import { btnPrimario, btnSecundario, btnMini, entrada, rotulo, gradeForm, painel, dica, acoes, vazio, avisoErro, avisoOk, fmtNum, selo, corDaTrilha, SEM_TRILHA } from "./estilos";
+import { mesmoNome, opcoesUnicas } from "../../../lib/nomes";
 
 // Mapa de Desenvolvimento → Encontros e presença (Fase 1, 13/10/2026; trilhas
 // vinculadas à jornada e aos encontros em 13/10/2026).
@@ -178,8 +179,8 @@ export default function PresencaJornadasPage() {
 
   const abrir = (caminho) => window.open(caminho, "_blank", "noopener");
 
-  const turmas = useMemo(() => (dados ? [...new Set(dados.participantes.map((p) => p.turma).filter(Boolean))].sort() : []), [dados]);
-  const supervisores = useMemo(() => (dados ? [...new Set(dados.participantes.map((p) => p.supervisor).filter(Boolean))].sort() : []), [dados]);
+  const turmas = useMemo(() => (dados ? opcoesUnicas(dados.participantes.map((p) => p.turma)) : []), [dados]);
+  const supervisores = useMemo(() => (dados ? opcoesUnicas(dados.participantes.map((p) => p.supervisor)) : []), [dados]);
   // Com uma trilha escolhida, a grade mostra só os encontros dela e as colunas
   // de horas / presença / pendência passam a valer só para essa trilha (meta de
   // horas e reciclagem são da jornada inteira e ficam ocultas).
@@ -212,8 +213,8 @@ export default function PresencaJornadasPage() {
     });
     return base.filter((p) => {
       if (q && !`${p.nome} ${p.matricula || ""}`.toLowerCase().includes(q)) return false;
-      if (filtros.turma && p.turma !== filtros.turma) return false;
-      if (filtros.supervisor && p.supervisor !== filtros.supervisor) return false;
+      if (filtros.turma && !mesmoNome(p.turma, filtros.turma)) return false;
+      if (filtros.supervisor && !mesmoNome(p.supervisor, filtros.supervisor)) return false;
       if (filtros.abaixo && p.totais.farol !== "vermelho") return false;
       if (filtros.semLancamento && !p.totais.pendentes) return false;
       return true;

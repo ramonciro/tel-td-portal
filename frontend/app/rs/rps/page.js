@@ -1,10 +1,10 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { useRouter } from "next/navigation";
 import PortalShell from "../../../components/PortalShell";
 import PageHero    from "../../../components/PageHero";
-import { apiFetch, apiDownload, getStoredUser, hasSomeRole } from "../../../services/api";
+import { apiFetch, apiDownload, getStoredUser, hasSomeRole, foiCancelada } from "../../../services/api";
 import { colors } from "../../../lib/theme";
 import { formatDateBR } from "../../../lib/date";
 
@@ -570,6 +570,15 @@ export default function RPsPage() {
   const [filtroSetor, setFiltroSetor] = useState("");
   const [filtroStatus, setFiltroStatus] = useState("");
   const [filtroProduto, setFiltroProduto] = useState("");
+  // Produto é digitado: só busca depois que a pessoa para de digitar (antes, cada letra disparava uma busca).
+  const [produtoAplicado, setProdutoAplicado] = useState("");
+  useEffect(() => {
+    if (!filtroProduto) { setProdutoAplicado(""); return; }
+    const t = setTimeout(() => setProdutoAplicado(filtroProduto.trim()), 350);
+    return () => clearTimeout(t);
+  }, [filtroProduto]);
+  const ctrlLista = useRef(null);
+  useEffect(() => () => ctrlLista.current?.abort(), []);
 
   const [modalOpen, setModalOpen] = useState(false);
   const [rpEditando, setRpEditando] = useState(null);
@@ -586,9 +595,9 @@ export default function RPsPage() {
     if (filtroSite)    p.set("site", filtroSite);
     if (filtroSetor)   p.set("setor", filtroSetor);
     if (filtroStatus)  p.set("status", filtroStatus);
-    if (filtroProduto) p.set("produto", filtroProduto);
+    if (produtoAplicado) p.set("produto", produtoAplicado);
     return p;
-  }, [filtroMes, filtroSite, filtroSetor, filtroStatus, filtroProduto]);
+  }, [filtroMes, filtroSite, filtroSetor, filtroStatus, produtoAplicado]);
 
   const carregarSemCliente = useCallback(() => {
     apiFetch("/rs/rps-sem-cliente")
@@ -598,13 +607,19 @@ export default function RPsPage() {
   useEffect(() => { carregarSemCliente(); }, [carregarSemCliente]);
 
   const carregar = useCallback(async () => {
+    // Uma busca nova cancela a anterior: sem isso, a resposta lenta de um filtro antigo chegava depois e
+    // sobrescrevia a lista do filtro atual.
+    ctrlLista.current?.abort();
+    const ctrl = new AbortController();
+    ctrlLista.current = ctrl;
     setLoading(true);
     try {
       const p = filtrosQS();
       p.set("page", String(pagina));
       p.set("limit", String(porPagina));
       if (filtroSemCliente) p.set("sem_cliente", "1");
-      const data = await apiFetch(`/rs/rps?${p}`);
+      const data = await apiFetch(`/rs/rps?${p}`, { signal: ctrl.signal });
+      if (ctrl.signal.aborted) return;
       setRps(data.rps || []);
       setTotais(data.totais || null);
       setTotal(data.total || 0);
@@ -612,12 +627,12 @@ export default function RPsPage() {
       if (data.limite_dias) setLimiteDias(data.limite_dias);
       // Se a página ficou além do fim (ex.: excluiu a última RP dela), volta para a última.
       if ((data.paginas || 1) < pagina) setPagina(data.paginas || 1);
-    } catch (e) { console.error(e); }
-    finally { setLoading(false); }
+    } catch (e) { if (!foiCancelada(e) && !ctrl.signal.aborted) console.error(e); }
+    finally { if (!ctrl.signal.aborted) setLoading(false); }
   }, [filtrosQS, pagina, porPagina, filtroSemCliente]);
 
   // Mudou algum filtro: volta para a primeira página.
-  useEffect(() => { setPagina(1); }, [filtroMes, filtroSite, filtroSetor, filtroStatus, filtroProduto, filtroSemCliente]);
+  useEffect(() => { setPagina(1); }, [filtroMes, filtroSite, filtroSetor, filtroStatus, produtoAplicado, filtroSemCliente]);
 
   const carregarSites = useCallback(() => {
     apiFetch("/rs/sites").then(setSites).catch(() => setSites([]));

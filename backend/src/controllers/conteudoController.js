@@ -24,7 +24,7 @@ const { registrarAuditoria } = require("../services/auditoria");
 const C = require("../lib/conteudo");
 
 const GESTAO = ["coordenador", "supervisor", "assistente_treinamento", "super_admin"];
-const chave = (s) => String(s || "").trim().toLowerCase();
+const { chaveNome: chave } = require("../lib/nomesPessoas"); // ignora acento, maiúscula e espaço repetido
 const perfilDe = (req) => chave(req.user?.perfil);
 const ehGestao = (req) => GESTAO.includes(perfilDe(req));
 const ehAnalista = (req) => perfilDe(req) === "analista_conteudo";

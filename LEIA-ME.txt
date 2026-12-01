@@ -1,37 +1,27 @@
-PACOTE 12 - Supervisor duplicado nas turmas ("Âmilis" / "Amilis", "Zainá" / "Zaina")
+PACOTE 13 - Revisão de todos os módulos: nomes repetidos nos filtros e falha de filtro no R&S
 
-CAUSA: o supervisor é gravado como TEXTO na turma, nos participantes e nas jornadas. Quando uma grafia
-diferente entra (planilha de participantes, texto colado, cadastro de usuário renomeado), filtros e
-relatórios passam a mostrar duas pessoas.
+CAUSA: o banco já ignora acento e maiúscula ao filtrar, mas as LISTAS DE OPÇÕES e os RANKINGS eram montados no
+JavaScript com texto exato. Então "Âmilis" e "Amilis" apareciam como duas opções, e rankings por cliente/instrutor
+somavam em linhas separadas. Algumas telas também comparavam o filtro com texto exato (a turma/cliente escolhido
+"sumia" para quem estava escrito sem acento). No R&S, a busca nova não cancelava a anterior: uma resposta lenta de
+um filtro antigo chegava depois e substituía a lista do filtro atual (mais visível ao digitar em Produto).
 
-O QUE O PACOTE FAZ (2 partes: limpar o que já existe e impedir que volte)
+O QUE MUDA
+1) Filtros sem opção repetida (fica a grafia com acento) e comparação ignorando acento/maiúscula:
+   - Backend: Dashboard de Treinamentos (clientes, instrutores, supervisores + rankings por cliente e por instrutor),
+     Rotina/Aderência (opções e filtro de cliente), Metodologia (cobertura por cliente), Fechamento mensal (contagem
+     e lista de instrutores), e 11 pontos que comparavam nomes só com minúscula (instrutores, conteúdo, preventivo,
+     rotina, célula baby, relatório de turma...). Agora usam a mesma chave (sem acento).
+   - Frontend: Presenças, Frequência individual, Certificados, Biblioteca, Conteúdo, Trilhas, Trilhas > Pessoas,
+     Mapa de Desenvolvimento (presença e desenvolvimento), Apresentação Sebrae.
+2) R&S: Lista de RPs, Dashboard e Relatório cancelam a busca anterior ao mudar de filtro; o filtro Produto espera
+   a pessoa parar de digitar (350 ms) e não trata mais % e _ como curinga.
+3) "Unificar supervisores" agora também em Treinamentos (botão na barra da tela, página
+   /treinamentos/unificar-supervisores): o Coordenador unifica só o próprio ambiente; o Super Admin continua vendo
+   todos (e mantém a tela do Painel). Mesma lógica, mesmos tipos de proteção (tudo ou nada, só nomes das opções).
 
-1) LIMPAR O QUE JÁ EXISTE - nova tela /admin/unificar-supervisores (só Super Admin; botão "Unificar
-   supervisores" em /admin)
-   - Mostra cada grupo de nomes que são a mesma pessoa (ignora acento, maiúscula/minúscula e espaço repetido),
-     com quantas turmas / participantes / jornadas usam cada grafia.
-   - Já deixa marcado o nome do cadastro de usuários (ou, na falta dele, a grafia acentuada). Você pode trocar.
-   - Só grava depois de você clicar em "Unificar" e confirmar. Tudo ou nada; cada ambiente separado (nunca
-     mistura ambientes); só aceita nomes que estão nas opções do grupo.
-   - Avisa se houver duas contas de supervisor com o mesmo nome no cadastro de usuários (essas não são
-     unificadas automaticamente: precisam ser resolvidas na tela de Usuários).
-   - Fica registrado na auditoria.
+TESTES: 98 passando (3 novos: opções sem repetição, rota do coordenador só no próprio ambiente e barrada para
+outros perfis). Lint ok. Build do front ok.
 
-2) IMPEDIR QUE VOLTE
-   - Ao salvar uma turma e ao importar a planilha de participantes, se o supervisor digitado é o mesmo nome
-     de um supervisor cadastrado no ambiente (ignorando acento/maiúscula), grava a grafia do cadastro.
-     Nome sem cadastro correspondente é mantido (só limpa espaços); nunca bloqueia o salvamento.
-
-COMO USAR DEPOIS DE SUBIR: entre como Super Admin, abra Painel > Unificar supervisores, confira os grupos e
-clique em Unificar. Pode ser feito em partes (desmarcando grupos).
-
-ARQUIVOS
- backend/src/lib/nomesPessoas.js (novo)
- backend/src/services/unificarSupervisoresService.js (novo)
- backend/src/index.js (rotas GET/POST /api/admin/unificar-supervisores + gancho ao salvar turma)
- backend/src/controllers/treinamentoParticipantesController.js (gancho na importação)
- backend/tests/unificar-supervisores.test.js (novo, 10 testes)
- frontend/app/admin/unificar-supervisores/page.js (novo)
- frontend/app/admin/page.js (botão)
-
-Suíte: 95 testes passando, lint limpo, build do frontend ok. Sem migração.
+COMO SUBIR: copie as pastas backend e frontend por cima do repositório (mesmos caminhos). Não precisa de migração.
+Depois: abra Treinamentos > Unificar supervisores e rode a limpeza dos supervisores (se ainda não fez).

@@ -196,7 +196,7 @@ function _filtrosLista(q, empresa_id) {
   if (site)    { conditions.push("r.site = ?");          params.push(site); }
   if (setor)   { conditions.push("r.setor = ?");         params.push(setor); }
   if (status)  { conditions.push("r.status = ?");        params.push(status); }
-  if (produto) { conditions.push("r.produto LIKE ?");    params.push(`%${produto}%`); }
+  if (produto) { conditions.push("r.produto LIKE ?");    params.push(`%${String(produto).trim().replace(/[\\%_]/g, "\\$&")}%`); } // % e _ digitados valem como letra
   return { where: conditions.join(" AND "), params };
 }
 

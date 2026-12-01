@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import Link from "next/link";
 import PortalShell from "../../components/PortalShell";
 import PageHero    from "../../components/PageHero";
@@ -10,7 +10,7 @@ import {
   MES_ATUAL, mesLabel, getMesesDisponiveis, fmtNum, fmtTaxa, Variacao, SetorToggle, SiteSelect,
   LimiteDiasSelect, estiloSelect, estiloLabel, card, cardTitle, corTaxa, TabelaGrupo, CardPrazos, TabelaEmAndamento,
 } from "../../components/RSRelatorios";
-import { apiFetch } from "../../services/api";
+import { apiFetch, foiCancelada } from "../../services/api";
 import { colors } from "../../lib/theme";
 
 // ─── Status (usado no Donut) ────────────────────────────────────────
@@ -80,15 +80,25 @@ export default function RSDashboardPage() {
     return () => cancelAnimationFrame(id);
   }, [loading]);
 
+  const ctrlCarga = useRef(null);
+  useEffect(() => () => ctrlCarga.current?.abort(), []);
   const carregar = useCallback(async () => {
+    ctrlCarga.current?.abort(); // a busca nova cancela a anterior (resposta lenta de filtro antigo não sobrescreve)
+    const ctrl = new AbortController();
+    ctrlCarga.current = ctrl;
     setLoading(true); setErro("");
     try {
       const p = new URLSearchParams({ mes, limite_dias: String(limite) });
       if (site) p.set("site", site);
       if (setor) p.set("setor", setor);
-      setData(await apiFetch(`/rs/dashboard?${p}`));
-    } catch (e) { setData(null); setErro(e.message || "Erro ao carregar o dashboard."); }
-    finally { setLoading(false); }
+      const dados = await apiFetch(`/rs/dashboard?${p}`, { signal: ctrl.signal });
+      if (ctrl.signal.aborted) return;
+      setData(dados);
+    } catch (e) {
+      if (foiCancelada(e) || ctrl.signal.aborted) return;
+      setData(null); setErro(e.message || "Erro ao carregar o dashboard.");
+    }
+    finally { if (!ctrl.signal.aborted) setLoading(false); }
   }, [mes, site, setor, limite]);
 
   useEffect(() => { carregar(); }, [carregar]);

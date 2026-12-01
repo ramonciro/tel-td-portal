@@ -26,7 +26,7 @@ const { nomesAvaliacaoTecnica } = require("../lib/subtipos");
 const { rpsTemClienteId } = require("./rpClienteService");
 const { hojeBahia, somarDias, diasEntre, GRAV_ORDEM } = require("./preventivoService");
 
-const chave = (s) => String(s || "").trim().toLowerCase();
+const { chaveNome: chave } = require("../lib/nomesPessoas"); // ignora acento, maiúscula e espaço repetido
 const semAcento = (s) => chave(s).normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/\s+/g, " ");
 const arred = (n, c = 1) => { const f = 10 ** c; return Math.round((Number(n) + Number.EPSILON) * f) / f; };
 const MESES = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];

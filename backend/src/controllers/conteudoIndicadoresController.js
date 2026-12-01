@@ -16,7 +16,7 @@ const { registrarAuditoria } = require("../services/auditoria");
 const { novoWorkbook, adicionarTabela, escreverTabela } = require("../lib/excelExport");
 
 const ctrl = () => require("./conteudoController").interno; // carregado sob demanda (evita ciclo)
-const chave = (s) => String(s || "").trim().toLowerCase();
+const { chaveNome: chave } = require("../lib/nomesPessoas"); // ignora acento, maiúscula e espaço repetido
 const ehAnalista = (req) => chave(req.user?.perfil) === "analista_conteudo";
 const erro = (res, status, msg) => res.status(status).json({ ok: false, message: msg, error: msg });
 const dataValida = (s) => /^\d{4}-\d{2}-\d{2}$/.test(String(s || ""));

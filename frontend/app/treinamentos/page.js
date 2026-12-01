@@ -423,6 +423,7 @@ function TreinamentosConteudo() {
   // RP de origem (27/10/2026): coordenação e assistente vinculam a turma de Avaliação Técnica à RP do R&S.
   const podeRpOrigem = hasSomeRole(usuario, ["coordenador", "assistente_treinamento"]);
   const podeAuditarParticipantes = hasSomeRole(usuario, ["coordenador", "superintendente"]);
+  const podeUnificarSupervisores = hasSomeRole(usuario, ["coordenador", "super_admin"]);
   const [rpsLista, setRpsLista] = useState([]);
   const [rpSugestao, setRpSugestao] = useState(null);
   const [rpTodosClientes, setRpTodosClientes] = useState(false);
@@ -1002,6 +1003,7 @@ function TreinamentosConteudo() {
             <button type="button" style={mineToggle(selectMode)} onClick={toggleSelectMode}>{selectMode ? "Cancelar seleção" : "Selecionar turmas"}</button>
             {podeAuditarParticipantes && <button type="button" style={mineToggle(false)} onClick={baixarAuditoriaParticipantes} title="Excel com todas as turmas: número gravado, lista ativa, o que a tela mostra e nomes com presença fora da lista">Auditar participantes</button>}
             {podeAuditarParticipantes && <button type="button" style={mineToggle(false)} onClick={corrigirNumerosParticipantes} title="Ajusta o número de participantes gravado nas turmas para a quantidade real da lista (sem desistentes)">Corrigir números</button>}
+            {podeUnificarSupervisores && <button type="button" style={mineToggle(false)} onClick={() => { window.location.href = "/treinamentos/unificar-supervisores"; }} title="Nomes de supervisor iguais escritos de jeitos diferentes (com e sem acento) viram um só nas turmas, participantes e jornadas">🧹 Unificar supervisores</button>}
             {podeRpOrigem && <button type="button" style={mineToggle(false)} onClick={abrirVinculoEmLote} title="Revisa e grava a RP de origem das turmas de Avaliação Técnica que ainda não têm vínculo">Vincular RPs sugeridas</button>}
             {canCreate && <button type="button" style={btnNovo} onClick={openCreate}>+ Criar nova turma</button>}
           </div>

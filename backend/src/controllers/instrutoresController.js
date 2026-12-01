@@ -23,7 +23,7 @@ const SITUACOES = ["ativo", "desligado", "ignorado"];
 const norm = (s) => String(s || "").trim().replace(/\s+/g, " ");
 // chave: só trim + minúsculas (igual ao LOWER(TRIM()) do SQL), para que a grafia
 // "suja" (espaço duplicado etc.) apareça na fila e a unificação alcance a linha.
-const chave = (s) => String(s || "").trim().toLowerCase();
+const { chaveNome: chave } = require("../lib/nomesPessoas"); // ignora acento, maiúscula e espaço repetido
 
 const erro = (res, status, msg, extra = {}) => res.status(status).json({ ok: false, message: msg, ...extra });
 

@@ -15,6 +15,7 @@ import {
   STATUS, FAROL, ACAO, ACAO_RAPIDA, estiloBtn,
   fmtData, fmtDataHora, fmtHoras, fmtDias,
 } from "../../lib/conteudoUi";
+import { mesmoNome, opcoesUnicas } from "../../lib/nomes";
 
 // Produção de conteúdo (22/10/2026) — fila dos pedidos de material dos analistas.
 // O analista vê todos os pedidos e age só nos seus (a API é quem garante isso);
@@ -145,12 +146,12 @@ function Fila({ user, gestao, resumo, onMudou, router }) {
   }, []);
   useEffect(() => { carregar(); }, [carregar]);
 
-  const clientes = useMemo(() => [...new Set((dados || []).map((p) => p.cliente))].sort(), [dados]);
-  const tipos = useMemo(() => [...new Set((dados || []).map((p) => p.tipo).filter(Boolean))].sort(), [dados]);
+  const clientes = useMemo(() => opcoesUnicas((dados || []).map((p) => p.cliente)), [dados]);
+  const tipos = useMemo(() => opcoesUnicas((dados || []).map((p) => p.tipo)), [dados]);
 
   const lista = useMemo(() => (dados || []).filter((p) => {
     if (meusAtivo && !p.sou_dono) return false;
-    if (cliente && p.cliente !== cliente) return false;
+    if (cliente && !mesmoNome(p.cliente, cliente)) return false;
     if (tipo && p.tipo !== tipo) return false;
     if (busca) {
       const t = busca.toLowerCase();

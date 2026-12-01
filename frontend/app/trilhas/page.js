@@ -8,6 +8,7 @@ import SectionCard from "../../components/SectionCard";
 import StatCard    from "../../components/StatCard";
 import { apiFetch, apiDownload, getStoredUser } from "../../services/api";
 import { colors, radius } from "../../lib/theme";
+import { mesmoNome, opcoesUnicas } from "../../lib/nomes";
 
 /* ─── utils ──────────────────────────────────────────────────────────────────── */
 function normalize(v) { return String(v || "").trim().toLowerCase(); }
@@ -122,7 +123,7 @@ export default function TrilhasPage() {
 
   /* ─── derived ───────────────────────────────────────────────────────────── */
   const clients = useMemo(() => {
-    const vals = [...new Set(trilhas.map((t) => t.cliente || "GLOBAL"))].sort();
+    const vals = opcoesUnicas(trilhas.map((t) => t.cliente || "GLOBAL"));
     return vals;
   }, [trilhas]);
 
@@ -146,7 +147,7 @@ export default function TrilhasPage() {
   const filtradas = useMemo(() => {
     const term = normalize(searchTerm);
     return trilhas.filter((t) => {
-      const matchCliente = filterCliente === "todos" || (t.cliente || "GLOBAL") === filterCliente;
+      const matchCliente = filterCliente === "todos" || mesmoNome(t.cliente || "GLOBAL", filterCliente);
       const matchSearch  = !term || [t.titulo, t.descricao, t.cliente]
         .concat((t.etapas || []).map((e) => e.titulo))
         .join(" ").toLowerCase().includes(term);

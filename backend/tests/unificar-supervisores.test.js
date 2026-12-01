@@ -143,3 +143,34 @@ test("rotas: só o Super Admin analisa e aplica; coordenador e anônimo são bar
   const vazio = await api.post("/api/admin/unificar-supervisores", { decisoes: [] }, { token: sa.token });
   assert.equal(vazio.status, 400);
 });
+
+test("rota de Treinamentos: o coordenador unifica só o próprio ambiente; assistente e anônimo são barrados", async () => {
+  const a = await F.criarEmpresa(); const b = await F.criarEmpresa();
+  const coord = await F.criarUsuario({ empresa_id: a.id, perfil: "coordenador" });
+  const assist = await F.criarUsuario({ empresa_id: a.id, perfil: "instrutor" });
+  assert.equal((await api.get("/api/treinamentos/unificar-supervisores")).status, 401);
+  assert.equal((await api.get("/api/treinamentos/unificar-supervisores", { token: assist.token })).status, 403);
+
+  const ta1 = await F.criarTurma({ empresa_id: a.id }); const ta2 = await F.criarTurma({ empresa_id: a.id });
+  const tb1 = await F.criarTurma({ empresa_id: b.id }); const tb2 = await F.criarTurma({ empresa_id: b.id });
+  await F.pool.query("UPDATE treinamentos SET supervisor = ? WHERE id = ?", ["Zainá", ta1.id]);
+  await F.pool.query("UPDATE treinamentos SET supervisor = ? WHERE id = ?", ["Zaina", ta2.id]);
+  await F.pool.query("UPDATE treinamentos SET supervisor = ? WHERE id = ?", ["Âmilis", tb1.id]);
+  await F.pool.query("UPDATE treinamentos SET supervisor = ? WHERE id = ?", ["Amilis", tb2.id]);
+
+  const lista = await api.get("/api/treinamentos/unificar-supervisores", { token: coord.token });
+  assert.equal(lista.status, 200, lista.texto);
+  assert.ok(lista.json.grupos.every((g) => g.empresa_id === a.id), "só enxerga o próprio ambiente");
+  const g = lista.json.grupos.find((x) => x.empresa_id === a.id);
+  assert.ok(g);
+
+  // Grupo de outro ambiente: o coordenador não consegue aplicar (o id nem existe no escopo dele).
+  const outro = (await S.analisar()).grupos.find((x) => x.empresa_id === b.id);
+  const barrado = await api.post("/api/treinamentos/unificar-supervisores", { decisoes: [{ id: outro.id, canonico: "Âmilis" }] }, { token: coord.token });
+  assert.equal(barrado.status, 409);
+  assert.equal(await supDaTurma(tb2.id), "Amilis");
+
+  const ok = await api.post("/api/treinamentos/unificar-supervisores", { decisoes: [{ id: g.id, canonico: "Zainá" }] }, { token: coord.token });
+  assert.equal(ok.status, 200, ok.texto);
+  assert.equal(await supDaTurma(ta2.id), "Zainá");
+});

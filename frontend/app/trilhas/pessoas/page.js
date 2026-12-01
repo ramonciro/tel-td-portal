@@ -9,6 +9,7 @@ import StatCard from "../../../components/StatCard";
 import { apiFetch, apiDownload } from "../../../services/api";
 import { colors, radius } from "../../../lib/theme";
 import { btnPrimario, btnSecundario, btnPerigo, btnMini, entrada, rotulo, gradeForm, painel, dica, acoes, vazio, avisoErro, avisoOk, selo, fmtNum } from "../../mapa-desenvolvimento/desenvolvimento/estilos";
+import { mesmoNome, opcoesUnicas } from "../../../lib/nomes";
 
 // Trilhas → Participantes e progresso (Fase 3, 16/10/2026).
 // Quem está em cada trilha e quais etapas cada pessoa concluiu, lançado pela
@@ -84,11 +85,11 @@ export default function TrilhaPessoasPage() {
     carregar();
   }, [carregar]);
 
-  const turmas = useMemo(() => (dados ? Array.from(new Set(dados.participantes.map((p) => p.turma).filter(Boolean))).sort() : []), [dados]);
+  const turmas = useMemo(() => (dados ? opcoesUnicas(dados.participantes.map((p) => p.turma)) : []), [dados]);
   const linhas = useMemo(() => {
     if (!dados) return [];
     const b = filtros.busca.trim().toLowerCase();
-    return dados.participantes.filter((p) => (!b || `${p.nome} ${p.matricula || ""}`.toLowerCase().includes(b)) && (!filtros.turma || p.turma === filtros.turma));
+    return dados.participantes.filter((p) => (!b || `${p.nome} ${p.matricula || ""}`.toLowerCase().includes(b)) && (!filtros.turma || mesmoNome(p.turma, filtros.turma)));
   }, [dados, filtros]);
 
   const trilhaAtual = trilhas.find((t) => String(t.id) === trilhaId);

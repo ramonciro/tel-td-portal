@@ -21,7 +21,7 @@ const { CRITERIOS: NPS_CRITERIOS, lerRespostas } = require("../lib/npsQuestionar
 
 const FREQUENCIA_MINIMA_PADRAO = 75;
 
-const chave = (s) => String(s || "").trim().toLowerCase();
+const { chaveNome: chave } = require("../lib/nomesPessoas"); // ignora acento, maiúscula e espaço repetido
 const num = (v) => (v === null || v === undefined || v === "" || Number.isNaN(Number(v)) ? null : Number(v));
 const arred = (v, c = 1) => (v === null || v === undefined ? null : Math.round(Number(v) * 10 ** c) / 10 ** c);
 const iso = (v) => {

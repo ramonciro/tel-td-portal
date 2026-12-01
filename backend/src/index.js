@@ -1003,6 +1003,33 @@ app.use(
   })
 );
 
+// Mesma ferramenta dentro do módulo de Treinamentos (01/12/2026): o coordenador unifica só o próprio ambiente;
+// o Super Admin enxerga todos. A lógica é a mesma do /api/admin/unificar-supervisores.
+const escopoUnificarSupervisores = (req) => (String(req.user?.perfil || "").toLowerCase() === "super_admin" ? null : (req.empresaId ?? req.user?.empresa_id ?? -1));
+app.get("/api/treinamentos/unificar-supervisores", authRequired, authorizeRoles("coordenador"), async (req, res) => {
+  try {
+    return res.json({ ok: true, ...(await require("./services/unificarSupervisoresService").analisar({ empresaId: escopoUnificarSupervisores(req) })) });
+  } catch (error) {
+    console.error("[unificar-supervisores] analisar:", error.message);
+    return res.status(500).json({ ok: false, message: "Não foi possível analisar os nomes dos supervisores." });
+  }
+});
+app.post("/api/treinamentos/unificar-supervisores", authRequired, authorizeRoles("coordenador"), async (req, res) => {
+  try {
+    const r = await require("./services/unificarSupervisoresService").aplicar(req.body?.decisoes, { empresaId: escopoUnificarSupervisores(req) });
+    registrarAuditoria({
+      usuario: req.user, acao: "editar", entidade: "supervisor_unificado", entidadeId: null,
+      resumo: `${req.user?.nome || "Alguém"} unificou ${r.unificados} nome(s) de supervisor: ${r.detalhe.map((d) => `${d.variantes.join(" / ")} → ${d.canonico}`).join("; ").slice(0, 400)}`,
+      ip: req.ip,
+    });
+    return res.json({ ok: true, ...r });
+  } catch (error) {
+    if (error.status) return res.status(error.status).json({ ok: false, message: error.message });
+    console.error("[unificar-supervisores] aplicar:", error.message);
+    return res.status(500).json({ ok: false, message: "Não foi possível unificar os nomes. Nada foi alterado." });
+  }
+});
+
 app.delete(
   "/api/treinamentos/:id",
   authRequired,

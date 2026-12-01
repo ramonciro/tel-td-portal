@@ -9,6 +9,7 @@ import PageHero    from "../../components/PageHero";
 import StatCard    from "../../components/StatCard";
 import { apiFetch, getStoredUser } from "../../services/api";
 import { colors, chart } from "../../lib/theme";
+import { mesmoNome, opcoesUnicas } from "../../lib/nomes";
 
 /* ── utilitários ── */
 function fmt(n) { return new Intl.NumberFormat("pt-BR").format(Number(n || 0)); }
@@ -290,8 +291,8 @@ export default function BibliotecaPage() {
   }
 
   /* Opções de filtro */
-  const clientes = useMemo(() => ["Todos",...new Set(biblioteca.map((b) => b.cliente).filter(Boolean))], [biblioteca]);
-  const tipos    = useMemo(() => ["Todos",...new Set(biblioteca.map((b) => b.tipo).filter(Boolean))],    [biblioteca]);
+  const clientes = useMemo(() => ["Todos", ...opcoesUnicas(biblioteca.map((b) => b.cliente))], [biblioteca]);
+  const tipos    = useMemo(() => ["Todos", ...opcoesUnicas(biblioteca.map((b) => b.tipo))],    [biblioteca]);
 
   /* KPIs */
   const kpis = useMemo(() => ({
@@ -305,8 +306,8 @@ export default function BibliotecaPage() {
   const listaFiltrada = useMemo(() => {
     const t = busca.trim().toLowerCase();
     return biblioteca.filter((b) => {
-      const okCliente = filtroCliente === "Todos" || b.cliente === filtroCliente;
-      const okTipo    = filtroTipo    === "Todos" || b.tipo    === filtroTipo;
+      const okCliente = filtroCliente === "Todos" || mesmoNome(b.cliente, filtroCliente);
+      const okTipo    = filtroTipo    === "Todos" || mesmoNome(b.tipo, filtroTipo);
       const okStatus  = filtroStatus  === "Todos" || norm(b.status) === norm(filtroStatus);
       const okBusca   = !t || [b.titulo, b.descricao, b.categoria, b.publico].join(" ").toLowerCase().includes(t);
       return okCliente && okTipo && okStatus && okBusca;

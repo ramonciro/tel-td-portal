@@ -6,8 +6,10 @@
 const { tenantScopeFor } = require("../lib/tenantScope");
 const { usuarioTemAcessoAoCliente } = require("../lib/acessoCliente");
 const A = require("../lib/rotinaAderencia");
+const { chaveNome, criarOpcoes } = require("../lib/nomesPessoas");
+function opcoesSemRepetir(lista) { const o = criarOpcoes(); lista.forEach((x) => o.add(x)); return o.lista(); }
 
-const chave = (s) => String(s || "").trim().toLowerCase();
+const chave = (s) => chaveNome(s); // ignora acento, maiúscula e espaço repetido
 // Principal + adicionais (TBT) de uma turma — aceita a linha crua (_adicionais) ou a calculada.
 const nomesDaTurma = (t) => [t.instrutor, ...(t._adicionais || t.instrutores_adicionais || [])].map((n) => String(n || "").trim()).filter(Boolean);
 const perfilDe = (req) => chave(req.user?.perfil);
@@ -39,9 +41,9 @@ async function montar(req) {
   if (instrutor) instrutores = instrutores.filter((i) => chave(i.instrutor) === chave(instrutor));
   const atividades = await A.atividadesPorOperacao({
     empresaId, de, ate, cliente, instrutor,
-    clientesComTurma: [...new Set(turmas.map((t) => t.cliente).filter(Boolean))],
+    clientesComTurma: [...new Set(turmas.map((t) => t.cliente).filter(Boolean))], // grafias diferentes seguem separadas aqui de propósito: cada uma casa com o cadastro da operação
   });
-  const filtrarOp = (o) => (cliente ? o.cliente === cliente : true);
+  const filtrarOp = (o) => (cliente ? chaveNome(o.cliente) === chaveNome(cliente) : true);
   const pend = turmas.flatMap((t) => t.pendencias.map((p) => ({ ...p, turma_id: t.id, tema: t.tema, cliente: t.cliente, instrutor: t.instrutor })));
   const turmasLimpas = turmas.map(({ _num, _den, ...resto }) => resto);
   return {
@@ -54,8 +56,8 @@ async function montar(req) {
       pendencias: pend.length,
     },
     filtros: {
-      clientes: [...new Set(turmas.map((t) => t.cliente).filter(Boolean))].sort((a, b) => a.localeCompare(b, "pt-BR")),
-      instrutores: [...new Set(turmas.flatMap((t) => nomesDaTurma(t)))].sort((a, b) => a.localeCompare(b, "pt-BR")),
+      clientes: opcoesSemRepetir(turmas.map((t) => t.cliente)),
+      instrutores: opcoesSemRepetir(turmas.flatMap((t) => nomesDaTurma(t))),
     },
     so_proprias: !!instrutorLogin,
   };

@@ -52,7 +52,7 @@ async function supervisoresCadastrados(db = pool) {
   return mapa;
 }
 
-async function analisar() {
+async function analisar({ empresaId = null } = {}) {
   const grupos = new Map(); // chaveGrupo -> { empresa_id, chave, variantes: Map(texto -> {texto,total,por_fonte}) }
   for (const f of FONTES) {
     const [rows] = await pool.query(f.listar);
@@ -75,6 +75,8 @@ async function analisar() {
 
   const saida = [];
   for (const [k, g] of grupos) {
+    // Coordenador só enxerga e unifica o próprio ambiente; o Super Admin (sem empresaId) vê todos.
+    if (empresaId != null && Number(g.empresa_id) !== Number(empresaId)) continue;
     const variantes = [...g.variantes.values()];
     const cad = cadastrados.get(k) || [];
     const nomeCadastro = cad.length === 1 ? cad[0].nome : null;
@@ -103,11 +105,11 @@ async function analisar() {
  * decisoes: [{ id, canonico }] — `id` vem de analisar(); `canonico` precisa ser uma das opções do grupo
  * (nunca texto livre). Recalcula tudo no servidor, então uma tela desatualizada não grava nada errado.
  */
-async function aplicar(decisoes) {
+async function aplicar(decisoes, { empresaId = null } = {}) {
   if (!Array.isArray(decisoes) || !decisoes.length) {
     const e = new Error("Nenhum grupo escolhido."); e.status = 400; throw e;
   }
-  const { grupos } = await analisar();
+  const { grupos } = await analisar({ empresaId });
   const porId = new Map(grupos.map((g) => [g.id, g]));
   const plano = [];
   for (const d of decisoes) {

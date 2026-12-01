@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import PortalShell from "../../../components/PortalShell";
 import PageHero    from "../../../components/PageHero";
 import StatCard    from "../../../components/StatCard";
@@ -8,7 +8,7 @@ import {
   MES_ATUAL, mesLabel, getMesesDisponiveis, fmtNum, fmtTaxa, Variacao, SetorToggle, SiteSelect,
   LimiteDiasSelect, estiloSelect, estiloLabel, card, cardTitle, corTaxa, TabelaGrupo, CardPrazos, TabelaEmAndamento,
 } from "../../../components/RSRelatorios";
-import { apiFetch, apiDownload } from "../../../services/api";
+import { apiFetch, apiDownload, foiCancelada } from "../../../services/api";
 import { colors } from "../../../lib/theme";
 
 // ─── Período ───────────────────────────────────────────────────────
@@ -106,11 +106,22 @@ export default function RSRelatorioPage() {
     return p;
   }, [periodo.de, periodo.ate, site, setor, limite]);
 
+  const ctrlCarga = useRef(null);
+  useEffect(() => () => ctrlCarga.current?.abort(), []);
   const carregar = useCallback(async () => {
+    ctrlCarga.current?.abort(); // a busca nova cancela a anterior
+    const ctrl = new AbortController();
+    ctrlCarga.current = ctrl;
     setLoading(true); setErro("");
-    try { setData(await apiFetch(`/rs/relatorio?${qs()}`)); }
-    catch (e) { setData(null); setErro(e.message || "Erro ao gerar o relatório."); }
-    finally { setLoading(false); }
+    try {
+      const dados = await apiFetch(`/rs/relatorio?${qs()}`, { signal: ctrl.signal });
+      if (ctrl.signal.aborted) return;
+      setData(dados);
+    } catch (e) {
+      if (foiCancelada(e) || ctrl.signal.aborted) return;
+      setData(null); setErro(e.message || "Erro ao gerar o relatório.");
+    }
+    finally { if (!ctrl.signal.aborted) setLoading(false); }
   }, [qs]);
 
   useEffect(() => { carregar(); }, [carregar]);

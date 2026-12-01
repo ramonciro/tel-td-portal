@@ -5,6 +5,7 @@ import PortalShell from "../../components/PortalShell";
 import PageHero    from "../../components/PageHero";
 import { apiFetch, getStoredUser } from "../../services/api";
 import { colors } from "../../lib/theme";
+import { mesmoNome, opcoesUnicas } from "../../lib/nomes";
 
 function normalize(v) { return String(v || "").trim().toLowerCase(); }
 function fmtDate(v) {
@@ -200,13 +201,13 @@ export default function CertificadosPage() {
   }
 
   const temas = useMemo(() => (
-    [...new Set(certs.map((c) => c.treinamento_tema).filter(Boolean))].sort()
+    opcoesUnicas(certs.map((c) => c.treinamento_tema))
   ), [certs]);
 
   const filtrados = useMemo(() => {
     const term = normalize(search);
     return certs.filter((c) => {
-      const matchTema   = filterTema === "todos" || c.treinamento_tema === filterTema;
+      const matchTema   = filterTema === "todos" || mesmoNome(c.treinamento_tema, filterTema);
       const matchSearch = !term || [c.usuario_nome, c.treinamento_tema, c.treinamento_cliente].join(" ").toLowerCase().includes(term);
       return matchTema && matchSearch;
     });

@@ -5,6 +5,7 @@ import * as XLSX from "xlsx";
 import PortalShell from "../../../components/PortalShell";
 import SectionCard from "../../../components/SectionCard";
 import StatCard from "../../../components/StatCard";
+import { opcoesUnicas } from "../../../lib/nomes";
 
 function normalize(value) {
   return String(value || "")
@@ -226,9 +227,7 @@ function mapRow(rawRow, index) {
 }
 
 function uniqueOptions(rows, field) {
-  return [...new Set(rows.map((item) => String(item[field] || "").trim()).filter(Boolean))].sort((a, b) =>
-    a.localeCompare(b, "pt-BR")
-  );
+  return opcoesUnicas(rows.map((item) => item[field]));
 }
 
 const inputBase = {

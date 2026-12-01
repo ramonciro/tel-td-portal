@@ -27,7 +27,7 @@ const { mapaAdicionais } = require("../lib/instrutoresTurma");
 const { criarMatcherAvaliacaoTecnica } = require("./turmaRegras");
 
 const PRESENCA_MINIMA_PADRAO = 75;
-const chave = (s) => String(s || "").trim().toLowerCase();
+const { chaveNome: chave } = require("../lib/nomesPessoas"); // ignora acento, maiúscula e espaço repetido
 const GRAV_ORDEM = { critica: 4, alta: 3, media: 2, baixa: 1 };
 
 function hojeBahia() {

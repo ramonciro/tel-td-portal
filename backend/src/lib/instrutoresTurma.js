@@ -12,7 +12,7 @@
  */
 const pool = require("./db");
 
-const chave = (s) => String(s || "").trim().toLowerCase();
+const { chaveNome: chave } = require("./nomesPessoas"); // ignora acento, maiúscula e espaço repetido
 
 /**
  * Condição SQL "o usuário (nome) é instrutor da turma `alias`" — principal OU

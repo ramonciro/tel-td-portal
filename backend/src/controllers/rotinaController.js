@@ -30,7 +30,7 @@ const GESTAO = ["coordenador", "assistente_treinamento", "super_admin"];
 const RESPOSTAS = ["sim", "nao", "na"];
 const ANCORAS = ["inicio", "fim", "continuo"];
 
-const chave = (s) => String(s || "").trim().toLowerCase();
+const { chaveNome: chave } = require("../lib/nomesPessoas"); // ignora acento, maiúscula e espaço repetido
 const perfilDe = (req) => chave(req.user?.perfil);
 const ehGestao = (req) => GESTAO.includes(perfilDe(req));
 const erro = (res, status, msg) => res.status(status).json({ ok: false, message: msg, error: msg });

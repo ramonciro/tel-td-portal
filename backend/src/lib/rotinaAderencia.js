@@ -19,7 +19,7 @@ const R = require("./rotina");
 const { nomesAvaliacaoTecnica } = require("./subtipos");
 const { mapaAdicionais, todosOsInstrutores } = require("./instrutoresTurma");
 
-const chave = (s) => String(s || "").trim().toLowerCase();
+const { chaveNome: chave } = require("./nomesPessoas"); // ignora acento, maiúscula e espaço repetido
 const semAcento = (s) => chave(s).normalize("NFD").replace(/[̀-ͯ]/g, "");
 const arred1 = (n) => Math.round((Number(n) + Number.EPSILON) * 10) / 10;
 
