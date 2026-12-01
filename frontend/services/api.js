@@ -106,7 +106,9 @@ export async function apiFetch(path, options = {}) {
   let response;
   try {
     response = await fetch(url, { ...options, headers });
-  } catch {
+  } catch (e) {
+    // Cancelamento de propósito (AbortController: a tela trocou de filtro ou saiu) não é queda de conexão.
+    if (e && e.name === "AbortError") throw e;
     avisarIndisponibilidade(true, MSG_SEM_CONEXAO);
     throw new Error(MSG_SEM_CONEXAO);
   }
@@ -114,7 +116,9 @@ export async function apiFetch(path, options = {}) {
   let data = {};
   try {
     data = await response.json();
-  } catch {}
+  } catch (e) {
+    if (e && e.name === "AbortError") throw e;
+  }
 
   // 503 = servidor/banco fora do ar (o backend devolve a mensagem pronta).
   if (response.status === 503 || response.status === 502 || response.status === 504) {
@@ -151,6 +155,11 @@ export async function apiFetch(path, options = {}) {
   }
 
   return data;
+}
+
+/** Cancelamento de propósito (AbortController): a tela ignora em silêncio. */
+export function foiCancelada(erro) {
+  return !!erro && erro.name === "AbortError";
 }
 
 export async function apiDownload(path, filenameFallback = "arquivo.xlsx") {

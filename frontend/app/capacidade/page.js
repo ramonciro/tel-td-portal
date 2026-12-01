@@ -1,13 +1,13 @@
 "use client";
 
-import { Suspense, useEffect, useMemo, useState } from "react";
+import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import PortalShell from "../../components/PortalShell";
 import CadastroInstrutores from "../../components/CadastroInstrutores";
 import PageHero    from "../../components/PageHero";
 import StatCard    from "../../components/StatCard";
 import { BarraHorizontal, GraficoBarraAgrupada, Donut, Funil, CORES } from "../../components/Charts";
-import { apiFetch, apiDownload } from "../../services/api";
+import { apiFetch, apiDownload, foiCancelada } from "../../services/api";
 import { colors } from "../../lib/theme";
 
 function fmt(n) { return new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 1 }).format(Number(n || 0)); }
@@ -74,6 +74,10 @@ function CapacidadePageInner() {
   const [temas, setTemas] = useState([]);
   const [alertas, setAlertas] = useState(null);
   const [loading, setLoading] = useState(true);
+  // O10: trocar o filtro rápido cancela a consulta anterior; só a última resposta chega à tela.
+  const ctrlCarregar = useRef(null);
+  const ctrlScorecard = useRef(null);
+  useEffect(() => () => { ctrlCarregar.current?.abort(); ctrlScorecard.current?.abort(); }, []);
   const [erro, setErro] = useState("");
 
   // ── Configuração (regra automática + overrides manuais) ──
@@ -135,13 +139,18 @@ function CapacidadePageInner() {
   }
 
   async function carregarScorecard() {
+    ctrlScorecard.current?.abort();
+    const ctrl = new AbortController();
+    ctrlScorecard.current = ctrl;
     try {
       setScLoading(true); setScErro("");
-      const r = await apiFetch(`/desempenho-instrutor?${scQueryString()}`);
+      const r = await apiFetch(`/desempenho-instrutor?${scQueryString()}`, { signal: ctrl.signal });
+      if (ctrl.signal.aborted) return;
       setScDados(r);
     } catch (e) {
+      if (foiCancelada(e) || ctrl.signal.aborted) return;
       setScErro(e.message || "Erro ao carregar desempenho por instrutor.");
-    } finally { setScLoading(false); }
+    } finally { if (ctrlScorecard.current === ctrl) setScLoading(false); }
   }
 
   async function exportarScorecard() {
@@ -154,6 +163,10 @@ function CapacidadePageInner() {
   }
 
   async function carregar() {
+    ctrlCarregar.current?.abort();
+    const ctrl = new AbortController();
+    ctrlCarregar.current = ctrl;
+    const opt = { signal: ctrl.signal };
     try {
       setLoading(true); setErro("");
       const params = new URLSearchParams();
@@ -165,27 +178,29 @@ function CapacidadePageInner() {
       const qsTema = operacaoFiltro ? `?cliente=${encodeURIComponent(operacaoFiltro)}` : "";
 
       const [p, c, r, t, a] = await Promise.all([
-        apiFetch(`/capacidade/painel${qs}`),
-        apiFetch(`/capacidade/capacity-consumido${qs}`),
-        apiFetch(`/capacidade/ranking${qs}`),
-        apiFetch(`/capacidade/aderencia-por-tema${qsTema}`),
-        apiFetch("/capacidade/alertas"),
+        apiFetch(`/capacidade/painel${qs}`, opt),
+        apiFetch(`/capacidade/capacity-consumido${qs}`, opt),
+        apiFetch(`/capacidade/ranking${qs}`, opt),
+        apiFetch(`/capacidade/aderencia-por-tema${qsTema}`, opt),
+        apiFetch("/capacidade/alertas", opt),
       ]);
       // distribuição por operação e capacidade por cliente não recebem o
       // filtro de operação — são justamente as visões que cruzam todos os
       // clientes lado a lado.
-      const d = await apiFetch(`/capacidade/distribuicao-por-operacao${qsDist}`);
-      const pc = await apiFetch(`/capacidade/por-cliente${qsDist}`);
+      const d = await apiFetch(`/capacidade/distribuicao-por-operacao${qsDist}`, opt);
+      const pc = await apiFetch(`/capacidade/por-cliente${qsDist}`, opt);
+      if (ctrl.signal.aborted) return;
       setPainel(p); setCapacity(c); setRanking(r?.itens || []);
       setDistribuicao(d); setTemas(t?.itens || []); setAlertas(a);
       setPorCliente(pc);
     } catch (e) {
+      if (foiCancelada(e) || ctrl.signal.aborted) return;
       setErro(
         e.message?.includes("404") || e.message?.includes("Erro 404")
           ? "Essas rotas ainda não existem no backend que está no ar — é preciso publicar o backend atualizado (deste pacote) antes desta tela funcionar."
           : e.message || "Erro ao carregar indicadores de capacidade."
       );
-    } finally { setLoading(false); }
+    } finally { if (ctrlCarregar.current === ctrl) setLoading(false); }
   }
 
   async function carregarConfig() {

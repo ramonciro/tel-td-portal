@@ -5,7 +5,7 @@ import PortalShell from "../../components/PortalShell";
 import PageHero from "../../components/PageHero";
 import SectionCard from "../../components/SectionCard";
 import StatCard from "../../components/StatCard";
-import { apiFetch, apiDownload, getStoredUser } from "../../services/api";
+import { apiFetch, apiDownload, getStoredUser, foiCancelada } from "../../services/api";
 import { formatDateBR } from "../../lib/date";
 import { colors, chart } from "../../lib/theme";
 import { ContadorAnimado, BarraHorizontal } from "../../components/Charts";
@@ -329,24 +329,30 @@ export default function DashboardPage() {
   // anteriores) continua em "CH por Instrutor". Reaproveita o filtro de
   // Cliente já existente no painel para não duplicar controles na tela.
   useEffect(() => {
+    // O10: trocar o cliente rápido cancela a consulta anterior; só a última resposta chega à tela.
+    const ctrl = new AbortController();
     async function carregarCapacidade() {
       try {
         setCapacidadeErro("");
         const qs = filters.cliente ? `?cliente=${encodeURIComponent(filters.cliente)}` : "";
+        const opt = { signal: ctrl.signal };
         const [painelData, alertasData, rankingData] = await Promise.all([
-          apiFetch(`/capacidade/painel${qs}`),
-          apiFetch(`/capacidade/alertas`),
-          apiFetch(`/capacidade/ranking${qs}${qs ? "&" : "?"}meses=1`),
+          apiFetch(`/capacidade/painel${qs}`, opt),
+          apiFetch(`/capacidade/alertas`, opt),
+          apiFetch(`/capacidade/ranking${qs}${qs ? "&" : "?"}meses=1`, opt),
         ]);
+        if (ctrl.signal.aborted) return;
         setCapacidade(painelData || null);
         setCapacidadeAlertas(Array.isArray(alertasData?.itens) ? alertasData.itens : []);
         setCapacidadeRanking(Array.isArray(rankingData?.itens) ? rankingData.itens : []);
       } catch (error) {
+        if (foiCancelada(error) || ctrl.signal.aborted) return;
         setCapacidade(null);
         setCapacidadeErro(error.message || "Erro ao carregar capacidade da equipe.");
       }
     }
     carregarCapacidade();
+    return () => ctrl.abort();
   }, [filters.cliente]);
 
   // Resumo executivo do desempenho de instrutor (frequência/NPS do mês
@@ -395,6 +401,8 @@ export default function DashboardPage() {
   }, [loading]);
 
   useEffect(() => {
+    // O10: cada troca de filtro cancela a consulta anterior; resposta antiga nunca sobrescreve a nova.
+    const ctrl = new AbortController();
     async function carregar() {
       try {
         setErro("");
@@ -404,15 +412,18 @@ export default function DashboardPage() {
           if (value) params.set(key, value);
         });
         const path = params.toString() ? `/dashboard/treinamentos?${params.toString()}` : "/dashboard/treinamentos";
-        const response = await apiFetch(path);
+        const response = await apiFetch(path, { signal: ctrl.signal });
+        if (ctrl.signal.aborted) return;
         setDados(response || null);
       } catch (error) {
+        if (foiCancelada(error) || ctrl.signal.aborted) return;
         setErro(error.message || "Erro ao carregar dashboard.");
       } finally {
-        setLoading(false);
+        if (!ctrl.signal.aborted) setLoading(false);
       }
     }
     if (filtrosProntos) carregar();
+    return () => ctrl.abort();
   }, [filters, filtrosProntos]);
 
   const [exportando, setExportando] = useState(false);
