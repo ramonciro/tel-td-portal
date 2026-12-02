@@ -23,8 +23,26 @@ async function iniciar() {
     return { status: res.status, texto, json };
   }
 
+  // Envio de arquivo (multipart): campo "arquivo" + campos de texto.
+  async function enviarArquivo(caminho, buffer, { token, campos = {}, nome = "planilha.xlsx" } = {}) {
+    const form = new FormData();
+    form.append("arquivo", new Blob([buffer]), nome);
+    for (const [k, v] of Object.entries(campos)) form.append(k, v);
+    const res = await fetch(base + caminho, { method: "POST", headers: token ? { Authorization: `Bearer ${token}` } : {}, body: form });
+    const texto = await res.text();
+    let json = null;
+    try { json = JSON.parse(texto); } catch (_) { /* resposta não-JSON */ }
+    return { status: res.status, texto, json };
+  }
+
+  // Download binário (planilhas).
+  async function baixar(caminho, { token } = {}) {
+    const res = await fetch(base + caminho, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
+    return { status: res.status, tipo: res.headers.get("content-type") || "", buffer: Buffer.from(await res.arrayBuffer()) };
+  }
+
   return {
-    app, base,
+    app, base, enviarArquivo, baixar,
     get: (c, o) => chamar("GET", c, o),
     post: (c, corpo, o = {}) => chamar("POST", c, { ...o, corpo }),
     put: (c, corpo, o = {}) => chamar("PUT", c, { ...o, corpo }),

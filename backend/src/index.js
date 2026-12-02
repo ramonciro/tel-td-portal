@@ -1003,6 +1003,16 @@ app.use(
   })
 );
 
+// Importação de turmas em lote (02/12/2026): modelo .xlsx + "Conferir antes" (simular=1) + importar. Só o coordenador.
+// Fica ANTES de /api/treinamentos/:id, senão :id captura o nome da rota. Cada turma passa pelo sanitizarEscritaTreinamento
+// (as mesmas regras do formulário) e depois pelo cronograma automático (decisão 21).
+const importadorTurmas = require("./controllers/importarTurmasController").criarImportador({
+  sanitizar: sanitizarEscritaTreinamento,
+  aposCriar: ({ id, data }) => gerarCronogramaAutomatico({ id, data }),
+});
+app.get("/api/treinamentos/modelo-importacao-turmas", authRequired, authorizeRoles("coordenador"), importadorTurmas.baixarModelo);
+app.post("/api/treinamentos/importar-turmas", authRequired, authorizeRoles("coordenador"), comUploadTratado(upload.single("arquivo")), importadorTurmas.importar);
+
 // Mesma ferramenta dentro do módulo de Treinamentos (01/12/2026): o coordenador unifica só o próprio ambiente;
 // o Super Admin enxerga todos. A lógica é a mesma do /api/admin/unificar-supervisores.
 const escopoUnificarSupervisores = (req) => (String(req.user?.perfil || "").toLowerCase() === "super_admin" ? null : (req.empresaId ?? req.user?.empresa_id ?? -1));
