@@ -1,41 +1,47 @@
-PACOTE 14 - Importação de turmas em lote
+PACOTE 15 — LOCALIZAR PESSOA (matrícula/CPF que bloqueia a turma)
+Data: 02/12/2026
 
-O QUE FAZ
-Nova tela Treinamentos > "📥 Importar turmas" (só Coordenador e Super Admin), no mesmo desenho da importação de
-participantes:
- 1) Baixar modelo (.xlsx): vem com listas suspensas de clientes, instrutores, supervisores, salas e subtipos DO
-    AMBIENTE (aba "Listas"), aba "Instruções" e duas linhas de exemplo (as que começam com "(Exemplo)" são ignoradas).
- 2) "Conferir antes": lê a planilha e mostra, linha a linha, Pronta / Já existe / Com erro e o motivo. Não grava nada.
- 3) "Importar N turma(s)": cria só as linhas prontas. As com erro ou que já existem ficam de fora (e aparecem no resumo).
+O QUE MUDA
+1) Tela nova "Localizar pessoa" (menu lateral, para Coordenação e Assistente de Treinamento).
+   - Busca por nome, matrícula (com ou sem zeros à esquerda) ou CPF, sem diferenciar acento/maiúscula.
+   - Mostra cliente, CPF, status do cadastro, turmas em que participou, conta de acesso (se tiver)
+     e TODAS as outras pessoas com a mesma matrícula, marcando "nome parecido (provável duplicidade)"
+     ou "nome diferente (outra pessoa)". Não esconde pessoas de outros clientes.
+   - Aba "Matrículas repetidas": lista as matrículas que estão em mais de um cadastro; primeiro as de
+     pessoas diferentes (são as que bloqueiam), depois as de provável duplicidade.
+2) Por que não achava em Gestão de Usuários: lá só aparece quem tem CONTA de acesso. Quem só participa
+   de treinamento fica apenas no cadastro de pessoas. Agora a Gestão de Usuários tem o atalho
+   "Não achou? Localizar pessoa →" ao lado da busca.
+3) Avisos de bloqueio na turma (Participantes):
+   - A mensagem passa a trazer o número do cadastro ("cadastro nº 123").
+   - Quando há mais de uma pessoa com o mesmo nome, aparece a lista (matrícula, cliente, nº do cadastro,
+     botão "Incluir esta pessoa" quando você tem acesso ao cliente).
+   - Botão/link "Ver todos com esta matrícula" (coordenação) abre a Localizar pessoa já filtrada.
+   - No "Conferir antes" do lote, o cadastro existente mostra o nº e o mesmo link.
 
-COLUNAS (cabeçalho na linha 1; * = obrigatória)
- Turma *, Cliente *, Instrutor *, Data início *, Data fim *, Modalidade * (Online/Presencial), Supervisor, Público,
- Carga horária (h), Participantes previstos, Status (Planejada/Em andamento/Concluída/Cancelada), Hora início, Hora fim,
- Sala, Outro local, Subtipo, Instrutores adicionais (separados por ;), Descrição.
- Maiúscula e acento não importam em Cliente, Instrutor, Sala e Subtipo; o portal grava a grafia do cadastro.
- Datas: DD/MM/AAAA. Horas: HH:MM (hora início e fim vão juntas ou ficam as duas em branco).
- NÃO entram no lote (ligue depois pela tela): necessidade e RP de origem.
+COMO SUBIR (arquivos modificados/novos, mesma estrutura de pastas do repositório)
+Backend:
+  backend/src/controllers/pessoasLocalizarController.js   (NOVO)
+  backend/src/controllers/pessoasController.js
+  backend/src/controllers/treinamentoParticipantesController.js
+  backend/src/routes/pessoasRoutes.js
+  backend/tests/pessoas-localizar.test.js                  (NOVO)
+Frontend:
+  frontend/app/pessoas/page.js                             (NOVO)
+  frontend/app/turma/[id]/participantes/page.js
+  frontend/app/usuarios/page.js
+  frontend/components/PortalShell.js
+Se o GitHub estiver lento: suba primeiro a pasta backend, espere o deploy, depois a frontend
+(o backend novo não quebra o frontend antigo; o frontend novo só precisa do backend novo para a tela Localizar).
+Sem migração de banco.
 
-REGRAS (as mesmas do formulário "Nova turma", porque cada linha passa pelo mesmo caminho de gravação)
- - Cliente e instrutor (ativo) precisam ser do ambiente; instrutor adicional também.
- - Fim não pode ser antes do início; modalidade obrigatória; turma online não usa sala.
- - Sala: só as habilitadas no ambiente; conflito com sala já reservada (ou com outra linha da mesma planilha) barra a linha.
- - Subtipo: só os do catálogo do ambiente (antes, valor fora da lista virava vazio sem aviso; aqui é erro).
- - Supervisor: se for igual ao de um supervisor cadastrado (mesmo sem acento), grava a grafia do cadastro.
- - Turma com o mesmo nome + cliente + data de início de uma que já existe não é criada de novo (dá para reenviar a
-   mesma planilha sem duplicar).
- - O cronograma de aulas é gerado como numa turma criada pela tela; cada turma entra na auditoria.
- - Limite: 300 turmas por planilha. Nunca cria turma em outro ambiente.
+COMO CONFERIR DEPOIS DO DEPLOY
+- Menu: "Localizar pessoa" (coordenador). Busque por uma matrícula que já bloqueou (ex.: 153109).
+- Aba "Matrículas repetidas": veja o grupo "pessoas diferentes".
+- Para cadastro de teste sem histórico, abra o cadastro e use a exclusão que já existe lá.
 
-TESTES: 108 passando (10 novos). Lint ok. Build do front ok.
+NÃO FAZ (ainda) — decisão sua
+Mesclar dois cadastros da mesma pessoa. É uma ação que não se desfaz (mexe em turmas, presenças e certificados),
+então só faço com a sua confirmação. Se quiser, é o próximo pacote.
 
-COMO SUBIR: copie as pastas backend e frontend por cima do repositório (mesmos caminhos). Sem migração.
-COMO TESTAR: Treinamentos > Importar turmas > baixe o modelo, preencha 2 ou 3 linhas (uma delas com um cliente errado
-de propósito), clique em "Conferir antes" e depois em "Importar".
-
-ARQUIVOS
- backend/src/services/importarTurmasService.js (novo)
- backend/src/controllers/importarTurmasController.js (novo)
- backend/src/index.js (rotas GET /api/treinamentos/modelo-importacao-turmas e POST /api/treinamentos/importar-turmas)
- backend/tests/importar-turmas.test.js (novo) e tests/helpers/servidor.js
- frontend/app/treinamentos/importar/page.js (novo) e frontend/app/treinamentos/page.js (botão)
+VERIFICAÇÕES: 115 testes do backend ok (7 novos), lint ok, build do frontend ok.

@@ -87,6 +87,9 @@ const menuItems = [
   // lib/perfilScope.js em /api/usuarios), não aqui. Antes, coordenador_rs
   // só tinha o atalho isolado em RS → Configurações; metodologia não tinha
   // nenhuma forma de ajustar usuário nenhum.
+  // Localizar pessoa (02/12/2026): acha quem bloqueia a inclusão em turma (matrícula/CPF de outra pessoa).
+  // `roles` segue o que o perfil 360 (/pessoas/:id) já libera; o menu só aparece para a coordenação.
+  { href: "/pessoas",       label: "Localizar pessoa",       icon: "users", roles: ["coordenador", "supervisor", "instrutor", "assistente_treinamento", "superintendente", "metodologia", "coordenador_rs"], menuRoles: ["coordenador", "assistente_treinamento"] },
   { href: "/usuarios",      label: "Gestão de Usuários",     icon: "users", roles: ["coordenador", "supervisor", "coordenador_rs", "metodologia", "coordenador_nusp", "coordenador_rh"] },
   { href: "/auditoria",     label: "Auditoria",              icon: "shield", roles: ["coordenador", "superintendente"] },
   // Módulo R&S — Recrutamento & Seleção
@@ -189,7 +192,6 @@ const ROTAS_FORA_DO_MENU = [
   { href: "/resultados-avaliacoes", roles: ["coordenador", "assistente_treinamento"] },
   { href: "/subtipos", roles: ["coordenador", "assistente_treinamento", "metodologia"] },
   { href: "/usuarios/acessos", roles: ["coordenador", "supervisor", "assistente_treinamento"] },
-  { href: "/pessoas", roles: ["coordenador", "supervisor", "instrutor", "assistente_treinamento", "superintendente", "metodologia", "coordenador_rs"] },
   { href: "/apresentacao/sebrae", roles: ["coordenador", "superintendente"] },
 ];
 

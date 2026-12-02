@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useParams, useSearchParams }   from "next/navigation";
 import TurmaPageShell                       from "../../../../components/TurmaPageShell";
-import { apiDownload, apiFetch }            from "../../../../services/api";
+import { apiDownload, apiFetch, getStoredUser } from "../../../../services/api";
 import { formatDateBR }                     from "../../../../lib/date";
 import { colors }                           from "../../../../lib/theme";
 
@@ -48,6 +48,8 @@ export default function ParticipantesTurmaPage() {
   // 12/11/2026 — "Conferir antes": linhas da planilha cuja matrícula já é de outra pessoa (nome divergente).
   // Inclusão manual barrada por matrícula de outra pessoa: guarda a pessoa do cadastro para oferecer os botões.
   const [conflitoManual, setConflitoManual] = useState(null);
+  const [candidatasManual, setCandidatasManual] = useState(null); // homônimos que impediram a inclusão (id, matrícula, cliente)
+  const [matriculaManual, setMatriculaManual] = useState("");
   const [conflitosLote, setConflitosLote] = useState(null); // null = sem conferência pendente
   const [decisoesLote,  setDecisoesLote]  = useState({});    // { [linha]: "vincular" | "pular" }
   const [form,          setForm]          = useState(emptyForm());
@@ -305,7 +307,7 @@ export default function ParticipantesTurmaPage() {
       setErro("Preencha nome, cliente e turma. Matrícula ou CPF ajudam o portal a reconhecer quem já tem cadastro."); return;
     }
     try {
-      setSalvando(true); setErro(""); setSucesso(""); setConflitoManual(null);
+      setSalvando(true); setErro(""); setSucesso(""); setConflitoManual(null); setCandidatasManual(null);
       const resp = await apiFetch(`/treinamentos/${id}/participantes`, {
         method: "POST",
         body: JSON.stringify({
@@ -323,6 +325,10 @@ export default function ParticipantesTurmaPage() {
       if (err?.dados?.conflito_matricula && err.dados.pessoa_existente?.id) {
         setConflitoManual({ ...err.dados.pessoa_existente, pode_incluir: err.dados.pode_incluir_existente !== false });
       }
+      if (err?.dados?.ambiguo && Array.isArray(err.dados.candidatas) && err.dados.candidatas.length) {
+        setCandidatasManual(err.dados.candidatas);
+      }
+      setMatriculaManual(String(form.matricula || "").trim());
     } finally {
       setSalvando(false);
     }
@@ -468,6 +474,9 @@ export default function ParticipantesTurmaPage() {
     return (e) => setForm((prev) => ({ ...prev, [key]: e.target.value }));
   }
 
+  const perfilAtual = String(getStoredUser()?.perfil || "").toLowerCase();
+  const podeLocalizar = ["coordenador", "assistente_treinamento", "super_admin"].includes(perfilAtual);
+
   return (
     <TurmaPageShell id={id} treinamento={treinamento} loading={loading} abaAtiva="participantes">
 
@@ -482,6 +491,11 @@ export default function ParticipantesTurmaPage() {
           <a href={`/pessoas/${conflitoManual.id}`} target="_blank" rel="noreferrer" style={{ ...btnOutline, textDecoration: "none", display: "inline-block" }}>
             Abrir cadastro
           </a>
+          {podeLocalizar && matriculaManual && (
+            <a href={`/pessoas?q=${encodeURIComponent(matriculaManual)}`} target="_blank" rel="noreferrer" style={{ ...btnOutline, textDecoration: "none", display: "inline-block" }}>
+              Ver todos com esta matrícula
+            </a>
+          )}
           {conflitoManual.pode_incluir ? (
             <button style={btnCoral} disabled={incluindoId === conflitoManual.id}
               onClick={() => incluirPessoaCadastrada({ id: conflitoManual.id, nome: conflitoManual.nome, cliente: conflitoManual.cliente })}>
@@ -490,6 +504,28 @@ export default function ParticipantesTurmaPage() {
           ) : (
             <span style={{ fontSize: 12 }}>Pessoa de outro cliente: peça à coordenação.</span>
           )}
+        </div>
+      )}
+      {candidatasManual && (
+        <div style={{ ...errorBox, background: colors.warningLight, color: colors.warningText, border: `1px solid ${colors.warning}` }}>
+          <div style={{ marginBottom: 8 }}>Pessoas cadastradas com este nome (confira qual é a certa):</div>
+          <div style={{ display: "grid", gap: 6 }}>
+            {candidatasManual.map((c) => (
+              <div key={c.id} style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
+                <span style={{ flex: "1 1 240px" }}>
+                  <strong>{c.nome}</strong> — {c.matricula ? `matrícula ${c.matricula}` : "sem matrícula"}{c.cliente ? ` · ${c.cliente}` : " · sem cliente"}
+                </span>
+                <a href={`/pessoas/${c.id}`} target="_blank" rel="noreferrer" style={{ ...btnOutline, textDecoration: "none", display: "inline-block" }}>Abrir cadastro nº {c.id}</a>
+                {c.pode_incluir !== false ? (
+                  <button style={btnCoral} disabled={incluindoId === c.id} onClick={() => incluirPessoaCadastrada({ id: c.id, nome: c.nome, cliente: c.cliente })}>
+                    {incluindoId === c.id ? "Incluindo…" : "Incluir esta pessoa"}
+                  </button>
+                ) : (
+                  <span style={{ fontSize: 12 }}>Pessoa de outro cliente: peça à coordenação.</span>
+                )}
+              </div>
+            ))}
+          </div>
         </div>
       )}
       {sucesso && <div style={successBox}>{sucesso}</div>}
@@ -602,7 +638,8 @@ export default function ParticipantesTurmaPage() {
                                 <strong>{c.pessoa.nome}</strong><br />
                                 <span style={{ color: "#94a3b8", fontSize: 12 }}>
                                   matrícula {c.pessoa.matricula}{c.pessoa.cliente ? ` · ${c.pessoa.cliente}` : " · sem cliente"}
-                                  {c.pessoa.id ? (<> · <a href={`/pessoas/${c.pessoa.id}`} target="_blank" rel="noreferrer" style={{ color: colors.primary || "#1d4ed8" }}>abrir cadastro</a></>) : null}
+                                  {c.pessoa.id ? (<> · <a href={`/pessoas/${c.pessoa.id}`} target="_blank" rel="noreferrer" style={{ color: colors.primary || "#1d4ed8" }}>abrir cadastro nº {c.pessoa.id}</a></>) : null}
+                                  {podeLocalizar && c.pessoa.matricula ? (<> · <a href={`/pessoas?q=${encodeURIComponent(c.pessoa.matricula)}`} target="_blank" rel="noreferrer" style={{ color: colors.primary || "#1d4ed8" }}>ver todos com esta matrícula</a></>) : null}
                                 </span>
                               </>
                             )}

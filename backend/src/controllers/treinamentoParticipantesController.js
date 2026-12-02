@@ -1028,7 +1028,7 @@ async function createParticipanteTreinamento(req, res) {
       if (conflito) {
         return recusarParticipante(
           req, res, 409,
-          `A matrícula ${matriculaTrim} já está cadastrada para "${conflito.nome}"${conflito.cliente ? ` (${conflito.cliente})` : ""}. Se é a mesma pessoa, use "Incluir pessoa já cadastrada" (ou digite o nome igual ao cadastro); se é outra pessoa, confira a matrícula.`,
+          `A matrícula ${matriculaTrim} já está cadastrada para "${conflito.nome}"${conflito.cliente ? ` (${conflito.cliente})` : ""} — cadastro nº ${conflito.id}. Se é a mesma pessoa, use "Incluir pessoa já cadastrada" (ou digite o nome igual ao cadastro); se é outra pessoa, confira a matrícula.`,
           { conflito_matricula: true, pode_incluir_existente: usuarioTemAcessoAoCliente(req, conflito.cliente), pessoa_existente: { id: conflito.id, nome: conflito.nome, matricula: conflito.matricula, cliente: conflito.cliente } }
         );
       }
@@ -1042,10 +1042,10 @@ async function createParticipanteTreinamento(req, res) {
     if (resolvida.ambigua) {
       return recusarParticipante(
         req, res, 409,
-        `Há ${resolvida.ambigua.length} pessoas cadastradas com o nome "${nomeTrim}" (${resolvida.ambigua.slice(0, 5).map((c) => c.matricula ? `matrícula ${c.matricula}` : c.cliente || "sem matrícula").join("; ")}). Use "Incluir pessoa já cadastrada" para escolher, ou informe matrícula ou CPF.`,
+        `Há ${resolvida.ambigua.length} pessoas cadastradas com o nome "${nomeTrim}" (${resolvida.ambigua.slice(0, 5).map((c) => `cadastro nº ${c.id}, ${c.matricula ? `matrícula ${c.matricula}` : c.cliente || "sem matrícula"}`).join("; ")}). Use "Incluir pessoa já cadastrada" para escolher, ou informe matrícula ou CPF.`,
         {
           ambiguo: true,
-          candidatas: resolvida.ambigua.map((c) => ({ id: c.id, nome: c.nome, matricula: c.matricula, cliente: c.cliente })),
+          candidatas: resolvida.ambigua.map((c) => ({ id: c.id, nome: c.nome, matricula: c.matricula, cliente: c.cliente, pode_incluir: usuarioTemAcessoAoCliente(req, c.cliente) })),
         }
       );
     }

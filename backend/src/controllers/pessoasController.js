@@ -344,4 +344,4 @@ async function perfil(req, res) {
   }
 }
 
-module.exports = { buscar, perfil };
+module.exports = { buscar, perfil, podeVerCpf, mascararCpf };

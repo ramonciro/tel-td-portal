@@ -889,6 +889,13 @@ export default function UsuariosPage() {
           <span style={{ fontSize: 13, color: "#94a3b8", whiteSpace: "nowrap" }}>
             {listaFiltrada.length} de {usuarios.length}
           </span>
+          {hasSomeRole(getStoredUser(), ["coordenador", "assistente_treinamento"]) && (
+            <a href={busca.trim() ? `/pessoas?q=${encodeURIComponent(busca.trim())}` : "/pessoas"}
+              title="Quem participa de treinamentos e não tem conta de acesso não aparece aqui. Procure no cadastro de pessoas."
+              style={{ fontSize: 12.5, fontWeight: 700, color: colors.primary, textDecoration: "none", whiteSpace: "nowrap" }}>
+              Não achou? Localizar pessoa →
+            </a>
+          )}
 
           <div style={viewToggleWrap}>
             <button
