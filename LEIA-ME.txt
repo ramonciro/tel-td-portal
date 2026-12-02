@@ -1,27 +1,41 @@
-PACOTE 13 - Revisão de todos os módulos: nomes repetidos nos filtros e falha de filtro no R&S
+PACOTE 14 - Importação de turmas em lote
 
-CAUSA: o banco já ignora acento e maiúscula ao filtrar, mas as LISTAS DE OPÇÕES e os RANKINGS eram montados no
-JavaScript com texto exato. Então "Âmilis" e "Amilis" apareciam como duas opções, e rankings por cliente/instrutor
-somavam em linhas separadas. Algumas telas também comparavam o filtro com texto exato (a turma/cliente escolhido
-"sumia" para quem estava escrito sem acento). No R&S, a busca nova não cancelava a anterior: uma resposta lenta de
-um filtro antigo chegava depois e substituía a lista do filtro atual (mais visível ao digitar em Produto).
+O QUE FAZ
+Nova tela Treinamentos > "📥 Importar turmas" (só Coordenador e Super Admin), no mesmo desenho da importação de
+participantes:
+ 1) Baixar modelo (.xlsx): vem com listas suspensas de clientes, instrutores, supervisores, salas e subtipos DO
+    AMBIENTE (aba "Listas"), aba "Instruções" e duas linhas de exemplo (as que começam com "(Exemplo)" são ignoradas).
+ 2) "Conferir antes": lê a planilha e mostra, linha a linha, Pronta / Já existe / Com erro e o motivo. Não grava nada.
+ 3) "Importar N turma(s)": cria só as linhas prontas. As com erro ou que já existem ficam de fora (e aparecem no resumo).
 
-O QUE MUDA
-1) Filtros sem opção repetida (fica a grafia com acento) e comparação ignorando acento/maiúscula:
-   - Backend: Dashboard de Treinamentos (clientes, instrutores, supervisores + rankings por cliente e por instrutor),
-     Rotina/Aderência (opções e filtro de cliente), Metodologia (cobertura por cliente), Fechamento mensal (contagem
-     e lista de instrutores), e 11 pontos que comparavam nomes só com minúscula (instrutores, conteúdo, preventivo,
-     rotina, célula baby, relatório de turma...). Agora usam a mesma chave (sem acento).
-   - Frontend: Presenças, Frequência individual, Certificados, Biblioteca, Conteúdo, Trilhas, Trilhas > Pessoas,
-     Mapa de Desenvolvimento (presença e desenvolvimento), Apresentação Sebrae.
-2) R&S: Lista de RPs, Dashboard e Relatório cancelam a busca anterior ao mudar de filtro; o filtro Produto espera
-   a pessoa parar de digitar (350 ms) e não trata mais % e _ como curinga.
-3) "Unificar supervisores" agora também em Treinamentos (botão na barra da tela, página
-   /treinamentos/unificar-supervisores): o Coordenador unifica só o próprio ambiente; o Super Admin continua vendo
-   todos (e mantém a tela do Painel). Mesma lógica, mesmos tipos de proteção (tudo ou nada, só nomes das opções).
+COLUNAS (cabeçalho na linha 1; * = obrigatória)
+ Turma *, Cliente *, Instrutor *, Data início *, Data fim *, Modalidade * (Online/Presencial), Supervisor, Público,
+ Carga horária (h), Participantes previstos, Status (Planejada/Em andamento/Concluída/Cancelada), Hora início, Hora fim,
+ Sala, Outro local, Subtipo, Instrutores adicionais (separados por ;), Descrição.
+ Maiúscula e acento não importam em Cliente, Instrutor, Sala e Subtipo; o portal grava a grafia do cadastro.
+ Datas: DD/MM/AAAA. Horas: HH:MM (hora início e fim vão juntas ou ficam as duas em branco).
+ NÃO entram no lote (ligue depois pela tela): necessidade e RP de origem.
 
-TESTES: 98 passando (3 novos: opções sem repetição, rota do coordenador só no próprio ambiente e barrada para
-outros perfis). Lint ok. Build do front ok.
+REGRAS (as mesmas do formulário "Nova turma", porque cada linha passa pelo mesmo caminho de gravação)
+ - Cliente e instrutor (ativo) precisam ser do ambiente; instrutor adicional também.
+ - Fim não pode ser antes do início; modalidade obrigatória; turma online não usa sala.
+ - Sala: só as habilitadas no ambiente; conflito com sala já reservada (ou com outra linha da mesma planilha) barra a linha.
+ - Subtipo: só os do catálogo do ambiente (antes, valor fora da lista virava vazio sem aviso; aqui é erro).
+ - Supervisor: se for igual ao de um supervisor cadastrado (mesmo sem acento), grava a grafia do cadastro.
+ - Turma com o mesmo nome + cliente + data de início de uma que já existe não é criada de novo (dá para reenviar a
+   mesma planilha sem duplicar).
+ - O cronograma de aulas é gerado como numa turma criada pela tela; cada turma entra na auditoria.
+ - Limite: 300 turmas por planilha. Nunca cria turma em outro ambiente.
 
-COMO SUBIR: copie as pastas backend e frontend por cima do repositório (mesmos caminhos). Não precisa de migração.
-Depois: abra Treinamentos > Unificar supervisores e rode a limpeza dos supervisores (se ainda não fez).
+TESTES: 108 passando (10 novos). Lint ok. Build do front ok.
+
+COMO SUBIR: copie as pastas backend e frontend por cima do repositório (mesmos caminhos). Sem migração.
+COMO TESTAR: Treinamentos > Importar turmas > baixe o modelo, preencha 2 ou 3 linhas (uma delas com um cliente errado
+de propósito), clique em "Conferir antes" e depois em "Importar".
+
+ARQUIVOS
+ backend/src/services/importarTurmasService.js (novo)
+ backend/src/controllers/importarTurmasController.js (novo)
+ backend/src/index.js (rotas GET /api/treinamentos/modelo-importacao-turmas e POST /api/treinamentos/importar-turmas)
+ backend/tests/importar-turmas.test.js (novo) e tests/helpers/servidor.js
+ frontend/app/treinamentos/importar/page.js (novo) e frontend/app/treinamentos/page.js (botão)
