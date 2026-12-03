@@ -3,6 +3,7 @@ const router = express.Router();
 const controller = require("../controllers/pessoasController");
 const exclusao = require("../controllers/pessoasExclusaoController");
 const localizarCtrl = require("../controllers/pessoasLocalizarController");
+const acoes = require("../controllers/pessoasAcoesController");
 const { authorizeRoles } = require("../middlewares/auth");
 
 // authRequired já é aplicado no mount (index.js), igual ao padrão de
@@ -16,6 +17,12 @@ router.get("/", controller.buscar);
 // (matrícula/CPF de outra pessoa, mesma matrícula repetida). Declaradas ANTES de "/:id".
 router.get("/localizar", authorizeRoles("coordenador", "assistente_treinamento"), localizarCtrl.localizar);
 router.get("/repetidas", authorizeRoles("coordenador", "assistente_treinamento"), localizarCtrl.repetidas);
+
+// Ações da "Localizar pessoa" (03/12/2026) — só coordenação (super_admin passa). Declaradas ANTES de "/:id".
+router.post("/mesclar", authorizeRoles("coordenador"), acoes.mesclar);
+router.post("/trocar-na-turma", authorizeRoles("coordenador"), acoes.trocarNaTurma);
+router.get("/:id/turmas", authorizeRoles("coordenador"), acoes.turmasDaPessoa);
+router.patch("/:id", authorizeRoles("coordenador"), acoes.corrigir);
 
 // GET /api/pessoas/:id — Perfil da Pessoa (28/09/2026). Mesmo raciocínio de
 // acesso aberto da busca: qualquer tela que já mostra a pessoa (Turmas,

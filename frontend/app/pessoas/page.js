@@ -7,6 +7,8 @@
  * pessoa, mesma matrícula em mais de um cadastro, nomes repetidos). O cadastro de pessoas não é a Gestão
  * de Usuários: quem só participa de treinamento não tem conta e por isso não aparece lá.
  * Consome GET /api/pessoas/localizar e GET /api/pessoas/repetidas (só leitura).
+ * Coordenação também age daqui (03/12/2026): corrigir cadastro, mesclar duplicados, trocar quem está na turma e
+ * excluir cadastro sem histórico (components/PessoaAcoes.js). Assistente de Treinamento só consulta.
  */
 
 import { useCallback, useEffect, useState } from "react";
@@ -14,6 +16,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import PortalShell from "../../components/PortalShell";
 import PageHero from "../../components/PageHero";
+import PessoaAcoes from "../../components/PessoaAcoes";
 import { apiFetch, getStoredUser } from "../../services/api";
 import { colors, radius } from "../../lib/theme";
 import { formatDateBR } from "../../lib/date";
@@ -51,7 +54,7 @@ function LinhaConta({ conta }) {
   );
 }
 
-function CartaoPessoa({ p, destaque = false, mostrarOutras = true }) {
+function CartaoPessoa({ p, destaque = false, mostrarOutras = true, podeAgir = false, sugestoes = null, onMudou }) {
   return (
     <div style={{ ...cartao, ...(destaque ? { borderColor: colors.warning } : null) }}>
       <div style={{ display: "flex", justifyContent: "space-between", gap: 12, flexWrap: "wrap", alignItems: "baseline" }}>
@@ -70,6 +73,7 @@ function CartaoPessoa({ p, destaque = false, mostrarOutras = true }) {
         </Selo>
       </div>
       <LinhaConta conta={p.conta} />
+      {podeAgir && <PessoaAcoes pessoa={p} sugestoes={sugestoes || p.mesma_matricula || []} onMudou={onMudou} />}
 
       {mostrarOutras && p.mesma_matricula?.length > 0 && (
         <div style={{ marginTop: 12, paddingTop: 10, borderTop: `1px dashed ${colors.border}` }}>
@@ -99,7 +103,7 @@ function CartaoPessoa({ p, destaque = false, mostrarOutras = true }) {
   );
 }
 
-function AbaBuscar({ termoInicial }) {
+function AbaBuscar({ termoInicial, podeAgir }) {
   const [q, setQ] = useState(termoInicial || "");
   const [res, setRes] = useState(null);
   const [carregando, setCarregando] = useState(false);
@@ -144,7 +148,7 @@ function AbaBuscar({ termoInicial }) {
             {res.itens.length} pessoa(s){res.pode_ter_mais ? ` (mostrando as primeiras ${res.limite}; refine a busca)` : ""}.
           </p>
           <div style={{ display: "grid", gap: 12 }}>
-            {res.itens.map((p) => <CartaoPessoa key={p.id} p={p} destaque={p.mesma_matricula.some((o) => !o.nome_parecido)} />)}
+            {res.itens.map((p) => <CartaoPessoa key={p.id} p={p} destaque={p.mesma_matricula.some((o) => !o.nome_parecido)} podeAgir={podeAgir} onMudou={() => buscar(q)} />)}
           </div>
         </>
       )}
@@ -152,7 +156,7 @@ function AbaBuscar({ termoInicial }) {
   );
 }
 
-function AbaRepetidas() {
+function AbaRepetidas({ podeAgir }) {
   const [dados, setDados] = useState(null);
   const [carregando, setCarregando] = useState(true);
   const [erro, setErro] = useState("");
@@ -206,7 +210,7 @@ function AbaRepetidas() {
                   <Selo>{g.pessoas.length} cadastros</Selo>
                 </div>
                 <div style={{ display: "grid", gap: 8 }}>
-                  {g.pessoas.map((p) => <CartaoPessoa key={p.id} p={p} mostrarOutras={false} />)}
+                  {g.pessoas.map((p) => <CartaoPessoa key={p.id} p={p} mostrarOutras={false} podeAgir={podeAgir} sugestoes={g.pessoas.filter((o) => o.id !== p.id)} onMudou={carregar} />)}
                 </div>
               </div>
             ))}
@@ -222,6 +226,7 @@ export default function LocalizarPessoaPage() {
   const [aba, setAba] = useState("buscar");
   const [termoInicial, setTermoInicial] = useState("");
   const [pronto, setPronto] = useState(false);
+  const [podeAgir, setPodeAgir] = useState(false);
 
   useEffect(() => {
     const user = getStoredUser();
@@ -229,6 +234,7 @@ export default function LocalizarPessoaPage() {
       router.replace("/inicio");
       return;
     }
+    setPodeAgir(["coordenador", "super_admin"].includes(String(user?.perfil || "").toLowerCase()));
     try {
       const params = new URLSearchParams(window.location.search);
       if (params.get("q")) setTermoInicial(params.get("q"));
@@ -248,11 +254,13 @@ export default function LocalizarPessoaPage() {
           <button onClick={() => setAba("buscar")} style={aba === "buscar" ? btnAba : btnAbaOff}>Buscar pessoa</button>
           <button onClick={() => setAba("repetidas")} style={aba === "repetidas" ? btnAba : btnAbaOff}>Matrículas repetidas</button>
         </div>
-        {pronto && aba === "buscar" && <AbaBuscar termoInicial={termoInicial} />}
-        {pronto && aba === "repetidas" && <AbaRepetidas />}
+        {pronto && aba === "buscar" && <AbaBuscar termoInicial={termoInicial} podeAgir={podeAgir} />}
+        {pronto && aba === "repetidas" && <AbaRepetidas podeAgir={podeAgir} />}
         <p style={{ fontSize: 12, color: colors.textMuted, marginTop: 24 }}>
-          Este cadastro é o de <strong>pessoas</strong> (quem participa de treinamentos). A Gestão de Usuários lista só quem tem conta de acesso ao portal.
-          Cadastro de teste sem histórico pode ser excluído na página do próprio cadastro.
+          Este cadastro é o de <strong>pessoas</strong> (quem participa de treinamentos). A Gestão de Usuários lista só quem tem conta de acesso ao portal.{" "}
+          {podeAgir
+            ? "Aqui você corrige, mescla duplicados, troca quem está na turma e exclui cadastro sem histórico. Mesclar e trocar mostram uma prévia antes de gravar."
+            : "Seu perfil só consulta; corrigir, mesclar e excluir ficam com a Coordenação."}
         </p>
       </div>
     </PortalShell>
