@@ -21,6 +21,7 @@ const bcrypt  = require("bcryptjs");
 const crypto  = require("crypto");
 const { signToken, authRequired, limparCacheConta } = require("../middlewares/auth");
 const { sendMail } = require("../services/mailer");
+const sessaoCookie = require("../lib/sessaoCookie");
 const { canonico } = require("../lib/codigoAcesso");
 const { validarSenha, senhaDentroDoPadrao } = require("../lib/politicaSenha");
 
@@ -147,7 +148,7 @@ router.post("/login", async (req, res) => {
     // e-mail. A variável continua se chamando `emailNorm` só pra minimizar
     // o diff no resto desta rota (rate limiting, mensagens de erro) — não
     // é mais necessariamente um e-mail.
-    const { email, identificador, senha, empresa_codigo } = req.body || {};
+    const { email, identificador, senha, empresa_codigo, usar_cookie } = req.body || {};
     const loginInput = String(identificador || email || "").trim();
 
     if (!loginInput || !senha) {
@@ -375,6 +376,9 @@ router.post("/login", async (req, res) => {
       }
     }
 
+    // O5 etapa 1: só grava o cookie de sessão quando o front pede (usar_cookie). Sem o pedido, nada muda.
+    if (usar_cookie === true) sessaoCookie.gravar(res, token);
+
     return res.json({
       token,
       user: {
@@ -409,6 +413,13 @@ router.post("/login", async (req, res) => {
 //   2) Usuário está em troca_senha_obrigatoria = 1 (primeiro acesso) e não
 //      informa "senhaAtual" → permitido, pois ele já provou a senha
 //      temporária ao fazer login (é isso que gerou o token usado aqui).
+// O5 etapa 1: encerra a sessão em cookie (o JavaScript da página não consegue apagar um cookie httpOnly).
+// Aberta de propósito: só apaga o cookie do próprio navegador e não toca em dado nenhum.
+router.post("/sair", (req, res) => {
+  sessaoCookie.limpar(res);
+  return res.json({ ok: true });
+});
+
 router.post("/alterar-senha", authRequired, async (req, res) => {
   try {
     const { senhaAtual, novaSenha } = req.body || {};

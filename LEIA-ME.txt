@@ -1,26 +1,42 @@
-PACOTE 18 — Divisão do index.js, 2ª fatia  |  só backend, nenhuma mudança de comportamento
+PACOTE 19 — O5 etapa 1: sessão em cookie seguro (preparação)  |  nada muda para quem usa o portal
 
-IMPORTANTE: suba depois do Pacote 17 (já está no ar). Este pacote usa o index.js do 17.
+POR QUE
+Hoje o token de login fica no localStorage do navegador, onde qualquer script da página consegue ler.
+Num cookie "httpOnly" o navegador envia o token sozinho e o JavaScript da página não o enxerga.
+Esta é a ETAPA 1 de 2: prepara a API e o repasse de /api pela Vercel. O login do portal continua igual
+(ainda usa o localStorage). A troca de verdade é a etapa 2, depois de testarmos esta.
 
-O QUE É
-Mais ~190 linhas saíram do src/index.js (3.269 -> 3.073) para arquivos próprios:
-  routes/conteudoRoutes.js     Produção de conteúdo (pedidos, #TBT, séries, indicadores)
-  routes/rotinaRoutes.js       Célula baby, rotina do instrutor, Radar preventivo, provas em papel
-  routes/instrutoresRoutes.js  Cadastro de instrutores e desempenho do instrutor
-O código das rotas foi movido sem alteração e na mesma ordem.
+O QUE MUDA
+Backend
+- A API passa a aceitar o cookie "td_sessao" além do cabeçalho Authorization de hoje (o cabeçalho tem prioridade).
+- O login só grava o cookie se o front pedir (usar_cookie: true). O front atual não pede, então nada muda.
+- Rota nova POST /api/auth/sair: apaga o cookie.
+- Proteção contra CSRF: com cookie, requisição que altera dados só passa se vier de um site permitido (mesmos do CORS).
+- Cookie: HttpOnly, SameSite=Lax, Secure em produção, dura 12 h (igual ao token).
+Frontend
+- frontend/vercel.json: repassa  tel-td-portal.vercel.app/api/*  para a API no Railway (mesmo endereço do portal),
+  sem cache. O portal ainda NÃO usa esse caminho; é só a infraestrutura.
 
 COMO SUBIR (GitHub, mesmas pastas)
-  backend/src/index.js                    (substitui)
-  backend/src/routes/conteudoRoutes.js    (novo)
-  backend/src/routes/rotinaRoutes.js      (novo)
-  backend/src/routes/instrutoresRoutes.js (novo)
-Sem variáveis, sem banco, sem frontend. Os testes não mudaram.
+  backend/src/lib/sessaoCookie.js             (novo)
+  backend/src/middlewares/auth.js             (substitui)
+  backend/src/routes/authRoutes.js            (substitui)
+  backend/tests/sessao-cookie.test.js         (novo)
+  backend/tests/rotas-inventario.baseline.json (substitui; só entrou a rota /api/auth/sair)
+  frontend/vercel.json                        (novo; fica ao lado do package.json do frontend)
+Sem variável nova e sem mexer no banco.
 
 COMO FOI CONFERIDO
-- Teste de inventário (do Pacote 17) passou contra a MESMA foto de antes: as 633 rotas,
-  com a mesma ordem e o mesmo número de middlewares. Desta vez nenhuma rota mudou de posição.
-- Lint limpo; suíte completa: 124 testes ok.
+- 11 testes novos (cookie, prioridade do cabeçalho, 401, CSRF, sair, Secure só em produção).
+- Lint limpo e suíte completa verde; o teste de inventário de rotas só acusou a rota nova.
 
-DEPOIS DO DEPLOY
-Abra uma tela de Conteúdo, Rotina do instrutor (ou Radar) e Instrutores. Se algo der erro,
-volte o index.js anterior e apague os 3 arquivos novos.
+DEPOIS DO DEPLOY (2 conferências rápidas)
+1) Entre no portal normalmente e navegue: tudo deve continuar igual.
+2) Abra no navegador  https://tel-td-portal.vercel.app/api/health  — deve aparecer o mesmo JSON de saúde que
+   aparece no endereço do Railway. Se aparecer 404 da Vercel, o vercel.json não ficou na pasta certa.
+Se algo estranho aparecer, é só apagar o vercel.json e voltar os 2 arquivos do backend.
+
+PRÓXIMA ETAPA (só depois de você confirmar a conferência 2)
+O login passa a pedir o cookie via /api no próprio endereço do portal, o token sai do localStorage e entram os
+testes de envio de arquivo e exportação Excel. Ponto de atenção que vou tratar lá: o IP dos usuários (limite de
+tentativas de login e auditoria) passa a vir pelo repasse da Vercel.

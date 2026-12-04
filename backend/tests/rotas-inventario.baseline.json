@@ -41,6 +41,7 @@
  "GET /api [1]",
  "GET /api/auth/ambientes [1]",
  "POST /api/auth/login [1]",
+ "POST /api/auth/sair [1]",
  "POST /api/auth/alterar-senha [2]",
  "POST /api/auth/esqueci-senha [1]",
  "POST /api/auth/redefinir-senha [1]",

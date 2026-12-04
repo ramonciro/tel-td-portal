@@ -1,5 +1,6 @@
 const jwt = require("jsonwebtoken");
 const { ehClienteRh, rotaPermitidaParaClienteRh } = require("../lib/clienteRh");
+const sessaoCookie = require("../lib/sessaoCookie");
 
 // 1. Função auxiliar para buscar o Segredo de forma rigorosa
 const getSecret = () => {
@@ -96,9 +97,25 @@ function logAuthLimitado(req, motivo) {
 async function authRequired(req, res, next) {
   try {
     const authHeader = req.headers.authorization || "";
-    const token = authHeader.startsWith("Bearer ")
+    let token = authHeader.startsWith("Bearer ")
       ? authHeader.slice(7)
       : "";
+
+    // O5 (04/12/2026): sem cabeçalho Authorization, vale o cookie de sessão. Como o navegador manda o cookie
+    // sozinho, quem altera dados precisa vir de um site permitido (defesa contra CSRF).
+    if (!token) {
+      const doCookie = sessaoCookie.lerCookie(req);
+      if (doCookie) {
+        if (!sessaoCookie.origemAceitaParaCookie(req)) {
+          return res.status(403).json({
+            ok: false,
+            codigo: "ORIGEM_NAO_PERMITIDA",
+            message: "Requisição bloqueada: origem não permitida.",
+          });
+        }
+        token = doCookie;
+      }
+    }
 
     if (!token) {
       return res.status(401).json({
