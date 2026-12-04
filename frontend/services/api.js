@@ -1,11 +1,18 @@
-const API_URL = (
-  process.env.NEXT_PUBLIC_API_URL ||
-  "https://tel-td-portal-production.up.railway.app/api"
-).replace(/\/$/, "");
+// O5 (04/12/2026): a sessão agora vai em cookie httpOnly (td_sessao), gravado pela API no login e enviado pelo navegador
+// sozinho. O token NÃO fica mais no localStorage. As chamadas vão para /api no próprio endereço do portal, e o
+// middleware.js repassa para a API (cookie de terceiros seria bloqueado pelos navegadores).
+const API_URL = "/api";
 
+// Sessões abertas ANTES desta troca ainda têm o token antigo no localStorage; ele continua sendo enviado até a pessoa
+// sair ou o token vencer (12 h) e nada mais o grava. Depois de 05/12/2026 este trecho pode ser removido.
 export function getToken() {
   if (typeof window === "undefined") return "";
   return localStorage.getItem("token") || "";
+}
+
+// Há sessão quando o login guardou os dados do usuário (o token em si vai no cookie, que o JavaScript não enxerga).
+export function temSessao() {
+  return !!getToken() || !!getStoredUser();
 }
 
 export function getStoredUser() {
@@ -23,6 +30,10 @@ export function clearSession() {
   if (typeof window === "undefined") return;
   localStorage.removeItem("token");
   localStorage.removeItem("user");
+  // O cookie é httpOnly: só a API consegue apagar. Falha aqui não impede o logout (o cookie vence sozinho em 12 h).
+  try {
+    fetch(`${API_URL}/auth/sair`, { method: "POST", credentials: "same-origin", keepalive: true }).catch(() => {});
+  } catch {}
 }
 
 function normalizeRole(value) {
@@ -72,7 +83,7 @@ function mensagemErroNaoJson(status, texto) {
   return `Não foi possível concluir a operação (erro ${status}). Tente novamente em alguns minutos.`;
 }
 
-const SESSAO_ENCERRADA = ["TOKEN_INVALIDO", "TOKEN_EXPIRADO", "CONTA_INATIVA"];
+const SESSAO_ENCERRADA = ["TOKEN_INVALIDO", "TOKEN_EXPIRADO", "CONTA_INATIVA", "TOKEN_AUSENTE"];
 
 let sessaoEncerrando = false;
 function encerrarSessaoExpirada() {
@@ -105,7 +116,7 @@ export async function apiFetch(path, options = {}) {
 
   let response;
   try {
-    response = await fetch(url, { ...options, headers });
+    response = await fetch(url, { ...options, headers, credentials: "same-origin" });
   } catch (e) {
     // Cancelamento de propósito (AbortController: a tela trocou de filtro ou saiu) não é queda de conexão.
     if (e && e.name === "AbortError") throw e;
@@ -134,7 +145,7 @@ export async function apiFetch(path, options = {}) {
   // troca de segredo) — encerra a sessão e leva ao login em vez de ficar
   // falhando em silêncio. Só vale quando ESTA chamada enviou token; o login
   // (senha errada) não passa por aqui.
-  if (response.status === 401 && token && data && SESSAO_ENCERRADA.includes(data.codigo)) {
+  if (response.status === 401 && temSessao() && data && SESSAO_ENCERRADA.includes(data.codigo)) {
     encerrarSessaoExpirada();
   }
 
@@ -169,6 +180,7 @@ export async function apiDownload(path, filenameFallback = "arquivo.xlsx") {
   let response;
   try {
     response = await fetch(url, {
+      credentials: "same-origin",
       headers: {
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
       },
@@ -223,6 +235,7 @@ export async function apiDownloadPost(path, body, filenameFallback = "arquivo.xl
   try {
     response = await fetch(url, {
       method: "POST",
+      credentials: "same-origin",
       headers: {
         "Content-Type": "application/json",
         ...(token ? { Authorization: `Bearer ${token}` } : {}),

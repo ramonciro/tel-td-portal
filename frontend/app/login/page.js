@@ -93,7 +93,9 @@ export default function LoginPage() {
           identificador,
           senha,
           empresa_codigo: empresaSelecionada?.codigo || undefined,
+          usar_cookie: true, // sessão em cookie httpOnly: o token não volta na resposta nem fica no localStorage
         }),
+        credentials: "same-origin",
       });
 
       const data = await response.json();
@@ -111,7 +113,7 @@ export default function LoginPage() {
       }
 
       if (typeof window !== "undefined") {
-        localStorage.setItem("token", data.token);
+        localStorage.removeItem("token"); // token antigo (de antes do cookie), se houver
         localStorage.setItem("user", JSON.stringify(data.user));
       }
 

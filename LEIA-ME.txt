@@ -1,40 +1,49 @@
-PACOTE 20a — O5 etapa 2, parte 1: IP real pelo repasse da Vercel  |  nada muda para quem usa o portal
+PACOTE 20b — O5 etapa 2, parte 2: login passa a usar cookie seguro (httpOnly)  |  TODOS terão que entrar de novo uma vez
 
 POR QUE
-Para a sessão virar cookie seguro, o portal vai passar a falar com a API pelo próprio endereço (tel-td-portal.vercel.app/api).
-Nesse caminho o Railway só enxerga o IP da Vercel (igual para todo mundo), o que quebraria o limite de tentativas de
-login por IP e a Auditoria. Esta parte resolve isso ANTES de trocar o login, e deixa tudo verificável.
+Hoje o token de sessão fica no localStorage do navegador, onde qualquer script malicioso poderia lê-lo. A partir deste pacote
+o login grava a sessão num cookie "td_sessao" httpOnly (o JavaScript da página não enxerga), e o portal fala com a API pelo
+próprio endereço (/api), que a Vercel repassa ao Railway.
 
-O QUE MUDA
-Frontend
-- frontend/middleware.js: repassa /api/* para o Railway e manda ao backend o IP real do usuário junto de um segredo
-  combinado (variável TD_PROXY_SEGREDO). O portal AINDA não usa esse caminho.
-Backend
-- lib/ipProxy.js + index.js: só quando o segredo confere, o IP informado passa a valer como IP do usuário. Segredo errado,
-  ausente ou chamada direta: nada muda (não dá para forjar IP sem o segredo).
-- GET /api/health/ip: diagnóstico (mostra só o IP de quem consulta e se o segredo conferiu).
-- Login com cookie (usar_cookie) deixa de devolver o token no corpo da resposta. O portal atual não usa isso ainda.
+O QUE MUDA PARA QUEM USA
+- Na hora do deploy, quem estiver logado continua funcionando (o token antigo ainda é aceito) até expirar (até 12 h); depois
+  pede login normalmente. Pode combinar um horário de pouco uso para subir.
+- Nada muda nas telas. Sair do portal agora também apaga o cookie no servidor.
 
-ANTES DE SUBIR — criar a variável TD_PROXY_SEGREDO nos DOIS lugares, com o MESMO valor (uma frase longa e aleatória):
-  1) Railway > serviço tel-td-portal > Variables > TD_PROXY_SEGREDO   (o Railway publica de novo sozinho)
-  2) Vercel > projeto tel-td-portal > Settings > Environment Variables > TD_PROXY_SEGREDO (Production; não marcar como pública)
-Se preferir, eu crio as duas pelo chat com a sua autorização.
+O QUE MUDA NO CÓDIGO (só frontend; o backend já está pronto desde os pacotes 19 e 20a)
+- frontend/services/api.js: chamadas passam a usar /api com cookie; sair chama /api/auth/sair; token antigo do localStorage
+  continua sendo enviado só para sessões já abertas (remover esse trecho depois de 05/12/2026).
+- frontend/app/login/page.js: pede o login por cookie (usar_cookie) e não guarda mais token no navegador.
+- frontend/components/SinoAvisos.js: passa a reconhecer a sessão por cookie.
+- frontend/next.config.js: eleva de 10 MB para 30 MB o corpo que o Next repassa ao backend. SEM ISSO uploads entre 10 e 15 MB
+  (planilhas grandes) falhavam no teste local com erro 500 depois de 30 s. O backend continua limitando a 15 MB (25 MB nas evidências).
 
 COMO SUBIR (GitHub, mesmas pastas)
-  backend/src/lib/ipProxy.js                    (novo)
-  backend/src/index.js                          (substitui)
-  backend/src/routes/authRoutes.js              (substitui)
-  backend/tests/ip-via-proxy.test.js            (novo)
-  backend/tests/sessao-cookie.test.js           (substitui)
-  backend/tests/rotas-inventario.baseline.json  (substitui)
-  frontend/middleware.js                        (novo; fica ao lado do package.json do frontend)
+  frontend/services/api.js            (substitui)
+  frontend/app/login/page.js          (substitui)
+  frontend/components/SinoAvisos.js    (substitui)
+  frontend/next.config.js             (substitui)
 
-COMO FOI CONFERIDO
-- 7 testes novos do IP (segredo certo/errado/ausente, IPv6, IP inválido, segredo nunca devolvido) + testes do cookie ajustados.
-- Lint limpo, build do frontend ok (o Next 16 avisa que o arquivo "middleware" está em desuso em favor de "proxy"; funciona e
-  o aviso é só informativo), suíte completa: 143 testes ok.
+COMO FOI CONFERIDO (teste real: backend + Next em produção local + navegador automatizado)
+- Login pela tela: cookie td_sessao criado com HttpOnly e SameSite=Lax; localStorage sem token; document.cookie não o enxerga.
+- Recarregar a página mantém a sessão; chamadas autenticadas ok pelo /api.
+- Sair pela tela: cookie removido e a API passa a responder 401.
+- Upload multipart de 12 MB passou pelo repasse; arquivo de 16 MB chegou ao backend e recebeu a mensagem correta de limite (15 MB).
+- IP real chegou ao backend pelo repasse (limite de tentativas e Auditoria seguem por usuário real).
+- Build do frontend ok; lint sem erros novos.
 
-DEPOIS DO DEPLOY
-Eu confiro abrindo https://tel-td-portal.vercel.app/api/health/ip : deve mostrar via_proxy_confiavel = true.
-Só então sigo para a parte 2 (o login passar a usar o cookie).
-Se algo estranho aparecer: apague frontend/middleware.js (o vercel.json continua repassando /api) e o portal segue como está.
+NÃO FOI POSSÍVEL CONFERIR AQUI (precisa do seu teste em produção, logo após o deploy)
+A Vercel não documenta limite de tamanho de corpo para esse tipo de repasse. Teste, nesta ordem:
+  1) Entrar com seu usuário e navegar por 3 ou 4 telas.
+  2) Importar uma planilha pequena e uma de ~10–14 MB (por exemplo importação de participantes ou clima).
+  3) Exportar um Excel.
+  4) Sair e entrar de novo; testar também o primeiro acesso (troca de senha) com um usuário de teste.
+Se o upload grande falhar: me avise (o restante continua funcionando; posso ajustar só as rotas de upload).
+
+SE ALGO DER ERRADO (volta rápida, sem mexer no código)
+Vercel > projeto tel-td-portal > Deployments > deployment anterior > "Instant Rollback". O backend aceita os dois modos
+(token no cabeçalho e cookie), então voltar o frontend é seguro.
+
+OBSERVAÇÃO
+Sair (/api/auth/sair) pode ser chamado de qualquer origem sem derrubar ninguém além do próprio navegador; é inofensivo,
+por isso não exige a checagem de origem aplicada às demais ações.
