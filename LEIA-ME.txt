@@ -1,36 +1,32 @@
-PACOTE 16 — AÇÕES NA TELA "LOCALIZAR PESSOA"
-Data: 03/12/2026   (depende do Pacote 15, já no ar)
+PACOTE 17 — Divisão do index.js (primeira fatia)  |  só backend, nenhuma mudança de comportamento
 
-O QUE MUDA
-Na tela Localizar pessoa, cada cadastro ganha 4 botões (só Coordenador; Assistente de Treinamento continua só consultando):
+O QUE É
+O src/index.js tinha ~3.500 linhas. Tirei dele as rotas de R&S, NUSPSI e RH
+(~270 linhas) para arquivos próprios em src/routes/. O código das rotas foi
+movido sem alteração; o index.js agora só chama:
+  require("./routes/rsRoutes").registrar(...)
+  require("./routes/nuspRoutes").registrar(...)
+  require("./routes/rhRoutes").registrar(...)
 
-1) Corrigir cadastro — nome, matrícula, CPF e cliente.
-   - Recusa matrícula que já é de outra pessoa do mesmo cliente e CPF que já é de outra pessoa, mostrando quem é
-     (cadastro nº) e oferecendo "É a mesma pessoa: mesclar".
-   - Matrícula e CPF corrigidos também são atualizados nas linhas das turmas. O NOME na turma não muda de propósito:
-     presença por aula, certificado e avaliação são ligados a ele.
-2) Mesclar com outro — junta dois cadastros da mesma pessoa.
-   - Você escolhe qual fica. A prévia mostra o que será levado (turmas, conta de acesso, avaliações, jornada etc.) sem gravar nada.
-   - Só grava depois de marcar "Entendi que não pode ser desfeito".
-   - Trava (e não muda nada) se: CPFs diferentes; os dois estão na mesma turma; os dois têm dados bancários; ou há registro igual nos dois.
-   - O cadastro que fica recebe CPF/matrícula/cliente que faltavam, vindos do removido.
-3) Trocar na turma — coloca outra pessoa no lugar de um participante colocado por engano.
-   - Só quando o participante ainda não tem histórico (presença, certificado, avaliação, prova). Com histórico, use Mesclar se for a mesma pessoa.
-   - Mostra prévia e pede confirmação. A chamada ainda em branco passa para a nova pessoa.
-4) Excluir — cadastro sem histórico, com a trava e a confirmação por nome que já existiam na página do cadastro.
+COMO SUBIR (GitHub, mesma estrutura de pastas)
+  backend/src/index.js                       (substitui)
+  backend/src/routes/rsRoutes.js             (novo)
+  backend/src/routes/nuspRoutes.js           (novo)
+  backend/src/routes/rhRoutes.js             (novo)
+  backend/tests/rotas-inventario.test.js     (novo)
+  backend/tests/rotas-inventario.baseline.json (novo)
+Não precisa mexer em variáveis nem no banco. Frontend não muda.
 
-Tudo roda em transação (se algo falhar, nada muda), fica na auditoria e é restrito ao ambiente de quem faz.
+COMO FOI CONFERIDO
+- Teste novo "rotas-inventario": compara TODAS as rotas (método, caminho, nº de
+  middlewares e ordem) com uma foto tirada ANTES da divisão. Resultado: as 633
+  linhas são idênticas; a única diferença é que POST /api/nusp/importar passou a
+  ficar junto das demais rotas do NUSPSI (caminho único, nada o captura; a foto
+  foi atualizada só por isso).
+- Lint sem erros; suíte completa 124 testes.
+- Esse teste fica de guarda: nas próximas fatias, se alguma rota sumir, sobrar ou
+  mudar de ordem, ele quebra.
 
-SUBIR (mesma estrutura de pastas do repositório) — backend primeiro, depois frontend
-  backend/src/controllers/pessoasAcoesController.js   (NOVO)
-  backend/src/routes/pessoasRoutes.js
-  backend/tests/pessoas-acoes.test.js                 (NOVO)
-  frontend/components/PessoaAcoes.js                  (NOVO)
-  frontend/app/pessoas/page.js
-Sem migração de banco.
-
-COMO TESTAR NO PORTAL (use cadastros de teste primeiro)
-- Localizar pessoa → busque a matrícula 153109 → "Mesclar com outro…" → escolha a outra pessoa → veja a prévia. Cancele para não gravar.
-- Mesclar é a única ação que não dá para desfazer. Confira a prévia com atenção.
-
-VERIFICAÇÕES: 123 testes do backend ok (8 novos), lint ok, build do frontend ok, telas conferidas com dados de demonstração.
+DEPOIS DO DEPLOY
+Abrir o portal, entrar em R&S, NUSPSI e RH e navegar uma tela de cada. Se algo
+der 404 ou erro, é só voltar o index.js anterior (apaga os 3 arquivos novos).
