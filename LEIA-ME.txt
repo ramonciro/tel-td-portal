@@ -1,32 +1,26 @@
-PACOTE 17 — Divisão do index.js (primeira fatia)  |  só backend, nenhuma mudança de comportamento
+PACOTE 18 — Divisão do index.js, 2ª fatia  |  só backend, nenhuma mudança de comportamento
+
+IMPORTANTE: suba depois do Pacote 17 (já está no ar). Este pacote usa o index.js do 17.
 
 O QUE É
-O src/index.js tinha ~3.500 linhas. Tirei dele as rotas de R&S, NUSPSI e RH
-(~270 linhas) para arquivos próprios em src/routes/. O código das rotas foi
-movido sem alteração; o index.js agora só chama:
-  require("./routes/rsRoutes").registrar(...)
-  require("./routes/nuspRoutes").registrar(...)
-  require("./routes/rhRoutes").registrar(...)
+Mais ~190 linhas saíram do src/index.js (3.269 -> 3.073) para arquivos próprios:
+  routes/conteudoRoutes.js     Produção de conteúdo (pedidos, #TBT, séries, indicadores)
+  routes/rotinaRoutes.js       Célula baby, rotina do instrutor, Radar preventivo, provas em papel
+  routes/instrutoresRoutes.js  Cadastro de instrutores e desempenho do instrutor
+O código das rotas foi movido sem alteração e na mesma ordem.
 
-COMO SUBIR (GitHub, mesma estrutura de pastas)
-  backend/src/index.js                       (substitui)
-  backend/src/routes/rsRoutes.js             (novo)
-  backend/src/routes/nuspRoutes.js           (novo)
-  backend/src/routes/rhRoutes.js             (novo)
-  backend/tests/rotas-inventario.test.js     (novo)
-  backend/tests/rotas-inventario.baseline.json (novo)
-Não precisa mexer em variáveis nem no banco. Frontend não muda.
+COMO SUBIR (GitHub, mesmas pastas)
+  backend/src/index.js                    (substitui)
+  backend/src/routes/conteudoRoutes.js    (novo)
+  backend/src/routes/rotinaRoutes.js      (novo)
+  backend/src/routes/instrutoresRoutes.js (novo)
+Sem variáveis, sem banco, sem frontend. Os testes não mudaram.
 
 COMO FOI CONFERIDO
-- Teste novo "rotas-inventario": compara TODAS as rotas (método, caminho, nº de
-  middlewares e ordem) com uma foto tirada ANTES da divisão. Resultado: as 633
-  linhas são idênticas; a única diferença é que POST /api/nusp/importar passou a
-  ficar junto das demais rotas do NUSPSI (caminho único, nada o captura; a foto
-  foi atualizada só por isso).
-- Lint sem erros; suíte completa 124 testes.
-- Esse teste fica de guarda: nas próximas fatias, se alguma rota sumir, sobrar ou
-  mudar de ordem, ele quebra.
+- Teste de inventário (do Pacote 17) passou contra a MESMA foto de antes: as 633 rotas,
+  com a mesma ordem e o mesmo número de middlewares. Desta vez nenhuma rota mudou de posição.
+- Lint limpo; suíte completa: 124 testes ok.
 
 DEPOIS DO DEPLOY
-Abrir o portal, entrar em R&S, NUSPSI e RH e navegar uma tela de cada. Se algo
-der 404 ou erro, é só voltar o index.js anterior (apaga os 3 arquivos novos).
+Abra uma tela de Conteúdo, Rotina do instrutor (ou Radar) e Instrutores. Se algo der erro,
+volte o index.js anterior e apague os 3 arquivos novos.
