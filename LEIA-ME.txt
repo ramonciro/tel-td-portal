@@ -1,49 +1,22 @@
-PACOTE 20b — O5 etapa 2, parte 2: login passa a usar cookie seguro (httpOnly)  |  TODOS terão que entrar de novo uma vez
+PACOTE 21 — O5 concluído: remove o token antigo do localStorage  |  suba a partir de 05/12/2026 (de manhã)
 
 POR QUE
-Hoje o token de sessão fica no localStorage do navegador, onde qualquer script malicioso poderia lê-lo. A partir deste pacote
-o login grava a sessão num cookie "td_sessao" httpOnly (o JavaScript da página não enxerga), e o portal fala com a API pelo
-próprio endereço (/api), que a Vercel repassa ao Railway.
+O Pacote 20b passou o login para o cookie httpOnly. Por 12 horas o portal ainda aceitou o token antigo guardado no navegador
+de quem já estava logado no momento do deploy. Esse prazo acaba na madrugada de 05/12/2026, então o trecho pode sair.
 
 O QUE MUDA PARA QUEM USA
-- Na hora do deploy, quem estiver logado continua funcionando (o token antigo ainda é aceito) até expirar (até 12 h); depois
-  pede login normalmente. Pode combinar um horário de pouco uso para subir.
-- Nada muda nas telas. Sair do portal agora também apaga o cookie no servidor.
+Nada. Se alguém ainda tiver um resto do modelo antigo no navegador, ele é apagado ao sair ou ao entrar de novo.
 
-O QUE MUDA NO CÓDIGO (só frontend; o backend já está pronto desde os pacotes 19 e 20a)
-- frontend/services/api.js: chamadas passam a usar /api com cookie; sair chama /api/auth/sair; token antigo do localStorage
-  continua sendo enviado só para sessões já abertas (remover esse trecho depois de 05/12/2026).
-- frontend/app/login/page.js: pede o login por cookie (usar_cookie) e não guarda mais token no navegador.
-- frontend/components/SinoAvisos.js: passa a reconhecer a sessão por cookie.
-- frontend/next.config.js: eleva de 10 MB para 30 MB o corpo que o Next repassa ao backend. SEM ISSO uploads entre 10 e 15 MB
-  (planilhas grandes) falhavam no teste local com erro 500 depois de 30 s. O backend continua limitando a 15 MB (25 MB nas evidências).
+O QUE MUDA NO CÓDIGO (um arquivo, só frontend)
+- frontend/services/api.js: remove getToken() e o envio do cabeçalho Authorization (o cookie vai sozinho).
+  "temSessao()" passa a depender só dos dados do usuário guardados no login.
 
-COMO SUBIR (GitHub, mesmas pastas)
-  frontend/services/api.js            (substitui)
-  frontend/app/login/page.js          (substitui)
-  frontend/components/SinoAvisos.js    (substitui)
-  frontend/next.config.js             (substitui)
+COMO SUBIR (GitHub)
+  frontend/services/api.js   (substitui)
 
-COMO FOI CONFERIDO (teste real: backend + Next em produção local + navegador automatizado)
-- Login pela tela: cookie td_sessao criado com HttpOnly e SameSite=Lax; localStorage sem token; document.cookie não o enxerga.
-- Recarregar a página mantém a sessão; chamadas autenticadas ok pelo /api.
-- Sair pela tela: cookie removido e a API passa a responder 401.
-- Upload multipart de 12 MB passou pelo repasse; arquivo de 16 MB chegou ao backend e recebeu a mensagem correta de limite (15 MB).
-- IP real chegou ao backend pelo repasse (limite de tentativas e Auditoria seguem por usuário real).
-- Build do frontend ok; lint sem erros novos.
+COMO FOI CONFERIDO
+- Nenhum outro arquivo do portal usava getToken (conferido por busca no código). Lint sem erros novos; build do frontend ok.
+- O fluxo por cookie já foi validado ponta a ponta e está em produção desde o 20b.
 
-NÃO FOI POSSÍVEL CONFERIR AQUI (precisa do seu teste em produção, logo após o deploy)
-A Vercel não documenta limite de tamanho de corpo para esse tipo de repasse. Teste, nesta ordem:
-  1) Entrar com seu usuário e navegar por 3 ou 4 telas.
-  2) Importar uma planilha pequena e uma de ~10–14 MB (por exemplo importação de participantes ou clima).
-  3) Exportar um Excel.
-  4) Sair e entrar de novo; testar também o primeiro acesso (troca de senha) com um usuário de teste.
-Se o upload grande falhar: me avise (o restante continua funcionando; posso ajustar só as rotas de upload).
-
-SE ALGO DER ERRADO (volta rápida, sem mexer no código)
-Vercel > projeto tel-td-portal > Deployments > deployment anterior > "Instant Rollback". O backend aceita os dois modos
-(token no cabeçalho e cookie), então voltar o frontend é seguro.
-
-OBSERVAÇÃO
-Sair (/api/auth/sair) pode ser chamado de qualquer origem sem derrubar ninguém além do próprio navegador; é inofensivo,
-por isso não exige a checagem de origem aplicada às demais ações.
+SE ALGO DER ERRADO
+Vercel > Deployments > deployment anterior > Instant Rollback.

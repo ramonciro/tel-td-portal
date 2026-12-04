@@ -3,16 +3,9 @@
 // middleware.js repassa para a API (cookie de terceiros seria bloqueado pelos navegadores).
 const API_URL = "/api";
 
-// Sessões abertas ANTES desta troca ainda têm o token antigo no localStorage; ele continua sendo enviado até a pessoa
-// sair ou o token vencer (12 h) e nada mais o grava. Depois de 05/12/2026 este trecho pode ser removido.
-export function getToken() {
-  if (typeof window === "undefined") return "";
-  return localStorage.getItem("token") || "";
-}
-
-// Há sessão quando o login guardou os dados do usuário (o token em si vai no cookie, que o JavaScript não enxerga).
+// Há sessão quando o login guardou os dados do usuário (o token em si vai no cookie httpOnly, que o JavaScript não enxerga).
 export function temSessao() {
-  return !!getToken() || !!getStoredUser();
+  return !!getStoredUser();
 }
 
 export function getStoredUser() {
@@ -28,7 +21,7 @@ export function getStoredUser() {
 
 export function clearSession() {
   if (typeof window === "undefined") return;
-  localStorage.removeItem("token");
+  localStorage.removeItem("token"); // limpeza de resto do modelo antigo, se houver
   localStorage.removeItem("user");
   // O cookie é httpOnly: só a API consegue apagar. Falha aqui não impede o logout (o cookie vence sozinho em 12 h).
   try {
@@ -101,7 +94,6 @@ const MSG_SEM_CONEXAO =
 
 export async function apiFetch(path, options = {}) {
   const url = `${API_URL}${path.startsWith("/") ? path : `/${path}`}`;
-  const token = getToken();
 
   // FIX: quando o body é FormData (upload de arquivo), NÃO definir Content-Type.
   // O browser precisa calculá-lo automaticamente para incluir o boundary multipart.
@@ -110,7 +102,6 @@ export async function apiFetch(path, options = {}) {
 
   const headers = {
     ...(!isFormData && { "Content-Type": "application/json" }),
-    ...(token ? { Authorization: `Bearer ${token}` } : {}),
     ...(options.headers || {}),
   };
 
@@ -143,7 +134,7 @@ export async function apiFetch(path, options = {}) {
 
   // 04/11/2026: token vencido/inválido (ex.: aba aberta desde antes de uma
   // troca de segredo) — encerra a sessão e leva ao login em vez de ficar
-  // falhando em silêncio. Só vale quando ESTA chamada enviou token; o login
+  // falhando em silêncio. Só vale quando há sessão aberta; o login
   // (senha errada) não passa por aqui.
   if (response.status === 401 && temSessao() && data && SESSAO_ENCERRADA.includes(data.codigo)) {
     encerrarSessaoExpirada();
@@ -175,15 +166,11 @@ export function foiCancelada(erro) {
 
 export async function apiDownload(path, filenameFallback = "arquivo.xlsx") {
   const url = `${API_URL}${path.startsWith("/") ? path : `/${path}`}`;
-  const token = getToken();
 
   let response;
   try {
     response = await fetch(url, {
       credentials: "same-origin",
-      headers: {
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      },
     });
   } catch {
     avisarIndisponibilidade(true, MSG_SEM_CONEXAO);
@@ -229,7 +216,6 @@ export async function apiDownload(path, filenameFallback = "arquivo.xlsx") {
 // calculou as linhas, só falta o backend montar o .xlsx formatado).
 export async function apiDownloadPost(path, body, filenameFallback = "arquivo.xlsx") {
   const url = `${API_URL}${path.startsWith("/") ? path : `/${path}`}`;
-  const token = getToken();
 
   let response;
   try {
@@ -238,7 +224,6 @@ export async function apiDownloadPost(path, body, filenameFallback = "arquivo.xl
       credentials: "same-origin",
       headers: {
         "Content-Type": "application/json",
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
       },
       body: JSON.stringify(body || {}),
     });
