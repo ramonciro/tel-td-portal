@@ -377,10 +377,11 @@ router.post("/login", async (req, res) => {
     }
 
     // O5 etapa 1: só grava o cookie de sessão quando o front pede (usar_cookie). Sem o pedido, nada muda.
+    // Etapa 2: quando a sessão vai em cookie, o token NÃO volta no corpo (o JavaScript da página nunca o enxerga).
     if (usar_cookie === true) sessaoCookie.gravar(res, token);
 
     return res.json({
-      token,
+      ...(usar_cookie === true ? {} : { token }),
       user: {
         id:         user.id,
         nome:       user.nome,

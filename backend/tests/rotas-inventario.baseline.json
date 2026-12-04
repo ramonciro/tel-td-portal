@@ -1,6 +1,7 @@
 [
  "USE  query",
  "USE  expressInit",
+ "USE  ipViaProxyConfiavel",
  "USE  <anonymous>",
  "USE  corsMiddleware",
  "USE  protecaoIndisponibilidade",
@@ -8,6 +9,7 @@
  "GET /api/health [1]",
  "GET /api/health/banco [1]",
  "GET /api/health/backup [1]",
+ "GET /api/health/ip [1]",
  "USE /api/presenca-resumo/exportar-relatorio authRequired",
  "USE /api/presenca-resumo/exportar-relatorio jsonParser",
  "USE  jsonParser",

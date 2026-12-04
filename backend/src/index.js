@@ -255,6 +255,8 @@ const app = express();
 // o mesmo para todo mundo e não dava para limitar tentativas por IP.
 app.set("trust proxy", 1);
 app.disable("x-powered-by");
+// O5 etapa 2: com o repasse de /api pela Vercel, o IP real do usuário vem num cabeçalho assinado por segredo (lib/ipProxy.js).
+app.use(require("./lib/ipProxy").ipViaProxyConfiavel);
 
 // Cabeçalhos de segurança básicos (sem dependência nova). A API só devolve JSON
 // e arquivos para download; nada aqui precisa ser embutido em outra página.
@@ -348,6 +350,17 @@ app.get("/api/health/backup", (req, res) => {
     status: horas === null ? "sem_registro" : "ok",
     horas_desde_ultimo_ok: horas,
     ultimo_ok: st.ultimo ? st.ultimo.ok : null,
+  });
+});
+
+// O5 etapa 2: diagnóstico do repasse da Vercel — mostra só o que ESTA chamada trouxe (o próprio IP de quem consulta).
+app.get("/api/health/ip", (req, res) => {
+  res.setHeader("Cache-Control", "no-store");
+  return res.json({
+    ip: req.ip,
+    via_proxy_confiavel: !!req.viaProxyConfiavel,
+    ...(req.diagnosticoProxy || {}),
+    x_forwarded_for: String(req.headers["x-forwarded-for"] || ""),
   });
 });
 

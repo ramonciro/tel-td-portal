@@ -1,42 +1,40 @@
-PACOTE 19 — O5 etapa 1: sessão em cookie seguro (preparação)  |  nada muda para quem usa o portal
+PACOTE 20a — O5 etapa 2, parte 1: IP real pelo repasse da Vercel  |  nada muda para quem usa o portal
 
 POR QUE
-Hoje o token de login fica no localStorage do navegador, onde qualquer script da página consegue ler.
-Num cookie "httpOnly" o navegador envia o token sozinho e o JavaScript da página não o enxerga.
-Esta é a ETAPA 1 de 2: prepara a API e o repasse de /api pela Vercel. O login do portal continua igual
-(ainda usa o localStorage). A troca de verdade é a etapa 2, depois de testarmos esta.
+Para a sessão virar cookie seguro, o portal vai passar a falar com a API pelo próprio endereço (tel-td-portal.vercel.app/api).
+Nesse caminho o Railway só enxerga o IP da Vercel (igual para todo mundo), o que quebraria o limite de tentativas de
+login por IP e a Auditoria. Esta parte resolve isso ANTES de trocar o login, e deixa tudo verificável.
 
 O QUE MUDA
-Backend
-- A API passa a aceitar o cookie "td_sessao" além do cabeçalho Authorization de hoje (o cabeçalho tem prioridade).
-- O login só grava o cookie se o front pedir (usar_cookie: true). O front atual não pede, então nada muda.
-- Rota nova POST /api/auth/sair: apaga o cookie.
-- Proteção contra CSRF: com cookie, requisição que altera dados só passa se vier de um site permitido (mesmos do CORS).
-- Cookie: HttpOnly, SameSite=Lax, Secure em produção, dura 12 h (igual ao token).
 Frontend
-- frontend/vercel.json: repassa  tel-td-portal.vercel.app/api/*  para a API no Railway (mesmo endereço do portal),
-  sem cache. O portal ainda NÃO usa esse caminho; é só a infraestrutura.
+- frontend/middleware.js: repassa /api/* para o Railway e manda ao backend o IP real do usuário junto de um segredo
+  combinado (variável TD_PROXY_SEGREDO). O portal AINDA não usa esse caminho.
+Backend
+- lib/ipProxy.js + index.js: só quando o segredo confere, o IP informado passa a valer como IP do usuário. Segredo errado,
+  ausente ou chamada direta: nada muda (não dá para forjar IP sem o segredo).
+- GET /api/health/ip: diagnóstico (mostra só o IP de quem consulta e se o segredo conferiu).
+- Login com cookie (usar_cookie) deixa de devolver o token no corpo da resposta. O portal atual não usa isso ainda.
+
+ANTES DE SUBIR — criar a variável TD_PROXY_SEGREDO nos DOIS lugares, com o MESMO valor (uma frase longa e aleatória):
+  1) Railway > serviço tel-td-portal > Variables > TD_PROXY_SEGREDO   (o Railway publica de novo sozinho)
+  2) Vercel > projeto tel-td-portal > Settings > Environment Variables > TD_PROXY_SEGREDO (Production; não marcar como pública)
+Se preferir, eu crio as duas pelo chat com a sua autorização.
 
 COMO SUBIR (GitHub, mesmas pastas)
-  backend/src/lib/sessaoCookie.js             (novo)
-  backend/src/middlewares/auth.js             (substitui)
-  backend/src/routes/authRoutes.js            (substitui)
-  backend/tests/sessao-cookie.test.js         (novo)
-  backend/tests/rotas-inventario.baseline.json (substitui; só entrou a rota /api/auth/sair)
-  frontend/vercel.json                        (novo; fica ao lado do package.json do frontend)
-Sem variável nova e sem mexer no banco.
+  backend/src/lib/ipProxy.js                    (novo)
+  backend/src/index.js                          (substitui)
+  backend/src/routes/authRoutes.js              (substitui)
+  backend/tests/ip-via-proxy.test.js            (novo)
+  backend/tests/sessao-cookie.test.js           (substitui)
+  backend/tests/rotas-inventario.baseline.json  (substitui)
+  frontend/middleware.js                        (novo; fica ao lado do package.json do frontend)
 
 COMO FOI CONFERIDO
-- 11 testes novos (cookie, prioridade do cabeçalho, 401, CSRF, sair, Secure só em produção).
-- Lint limpo e suíte completa verde; o teste de inventário de rotas só acusou a rota nova.
+- 7 testes novos do IP (segredo certo/errado/ausente, IPv6, IP inválido, segredo nunca devolvido) + testes do cookie ajustados.
+- Lint limpo, build do frontend ok (o Next 16 avisa que o arquivo "middleware" está em desuso em favor de "proxy"; funciona e
+  o aviso é só informativo), suíte completa: 143 testes ok.
 
-DEPOIS DO DEPLOY (2 conferências rápidas)
-1) Entre no portal normalmente e navegue: tudo deve continuar igual.
-2) Abra no navegador  https://tel-td-portal.vercel.app/api/health  — deve aparecer o mesmo JSON de saúde que
-   aparece no endereço do Railway. Se aparecer 404 da Vercel, o vercel.json não ficou na pasta certa.
-Se algo estranho aparecer, é só apagar o vercel.json e voltar os 2 arquivos do backend.
-
-PRÓXIMA ETAPA (só depois de você confirmar a conferência 2)
-O login passa a pedir o cookie via /api no próprio endereço do portal, o token sai do localStorage e entram os
-testes de envio de arquivo e exportação Excel. Ponto de atenção que vou tratar lá: o IP dos usuários (limite de
-tentativas de login e auditoria) passa a vir pelo repasse da Vercel.
+DEPOIS DO DEPLOY
+Eu confiro abrindo https://tel-td-portal.vercel.app/api/health/ip : deve mostrar via_proxy_confiavel = true.
+Só então sigo para a parte 2 (o login passar a usar o cookie).
+Se algo estranho aparecer: apague frontend/middleware.js (o vercel.json continua repassando /api) e o portal segue como está.

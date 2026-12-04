@@ -47,10 +47,11 @@ test("login SEM usar_cookie: não grava cookie nenhum (comportamento de hoje)", 
   assert.equal(r.setCookie.length, 0);
 });
 
-test("login COM usar_cookie: grava td_sessao httpOnly, SameSite=Lax, Path=/ e ainda devolve o token", async () => {
+test("login COM usar_cookie: grava td_sessao httpOnly, SameSite=Lax, Path=/ e NÃO devolve o token no corpo", async () => {
   const r = await chamar("POST", "/api/auth/login", { corpo: { email: pessoa.email, senha: SENHA, usar_cookie: true } });
   assert.equal(r.status, 200, JSON.stringify(r.json));
-  assert.ok(r.json.token, "a etapa 1 ainda devolve o token no corpo");
+  assert.equal(r.json.token, undefined, "com cookie, o token não aparece na resposta");
+  assert.ok(r.json.user && r.json.user.email, "o objeto user continua vindo");
   const c = r.setCookie.find((x) => x.startsWith("td_sessao="));
   assert.ok(c, "faltou o Set-Cookie td_sessao");
   assert.match(c, /HttpOnly/i);
@@ -58,6 +59,14 @@ test("login COM usar_cookie: grava td_sessao httpOnly, SameSite=Lax, Path=/ e ai
   assert.match(c, /Path=\//);
   assert.match(c, /Max-Age=43200/);
   assert.doesNotMatch(c, /;\s*Secure/i, "em teste (NODE_ENV=test) não é Secure; em produção é");
+});
+
+test("o cookie gravado pelo login serve de verdade: login -> Set-Cookie -> chamada autenticada só com o cookie", async () => {
+  const login = await chamar("POST", "/api/auth/login", { corpo: { email: pessoa.email, senha: SENHA, usar_cookie: true } });
+  const linha = login.setCookie.find((x) => x.startsWith("td_sessao="));
+  const cookie = linha.split(";")[0]; // o navegador devolve só nome=valor
+  const r = await chamar("GET", "/api/avisos", { cookie });
+  assert.equal(r.status, 200, JSON.stringify(r.json));
 });
 
 test("o cookie sozinho autentica uma leitura (GET)", async () => {
