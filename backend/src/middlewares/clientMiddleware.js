@@ -42,6 +42,7 @@ const EMPRESA_ID_INEXISTENTE = -1;
 
 const pool = require('../lib/db');
 const jwt  = require('jsonwebtoken');
+const sessaoCookie = require('../lib/sessaoCookie');
 
 function getJwtSecret() {
   // Varredura 20/10/2026: sem segredo padrão — se JWT_SECRET faltar, a verificação falha (fail-closed).
@@ -56,7 +57,12 @@ async function clientMiddleware(req, res, next) {
 
     if (!user) {
       const authHeader = req.headers['authorization'] || '';
-      const token = authHeader.startsWith('Bearer ') ? authHeader.slice(7) : null;
+      let token = authHeader.startsWith('Bearer ') ? authHeader.slice(7) : null;
+      // O5 (07/12/2026): quem entra por cookie (td_sessao) não manda Authorization. Sem ler o cookie aqui o ambiente
+      // ficava vazio (req.empresaId = null) e o RH/Núcleo bloqueavam; nas demais telas o filtro por empresa sumia.
+      // A mesma ordem do authRequired: cabeçalho primeiro, cookie depois. (A checagem de origem contra CSRF
+      // continua no authRequired; aqui o token só identifica o ambiente.)
+      if (!token) token = sessaoCookie.lerCookie(req) || null;
       if (token) {
         try {
           user = jwt.verify(token, getJwtSecret());

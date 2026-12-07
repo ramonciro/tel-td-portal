@@ -1,22 +1,38 @@
-PACOTE 21 — O5 concluído: remove o token antigo do localStorage  |  suba a partir de 05/12/2026 (de manhã)
+PACOTE 22 (URGENTE) — corrige o ambiente (empresa) de quem entra por cookie  |  RH e Núcleo voltam a abrir
 
-POR QUE
-O Pacote 20b passou o login para o cookie httpOnly. Por 12 horas o portal ainda aceitou o token antigo guardado no navegador
-de quem já estava logado no momento do deploy. Esse prazo acaba na madrugada de 05/12/2026, então o trecho pode sair.
+O QUE ACONTECEU
+Desde o Pacote 20b (sexta, 04/12, ~18:26 UTC) o login passou a usar o cookie td_sessao. O "clientMiddleware", que decide a
+qual ambiente (empresa) cada requisição pertence, só sabia ler o token do cabeçalho Authorization e ignorava o cookie.
+Para quem entrou por cookie, o ambiente ficava vazio (null).
+- RH e Núcleo exigem um ambiente válido: por isso "Você não tem acesso ao módulo do RH/Núcleo".
+- Nas demais telas o filtro por empresa é "se tiver ambiente, filtra": sem ambiente, o filtro some. Ou seja, quem NÃO é
+  super admin pode ter visto (ou gravado) dados sem o filtro do ambiente. Os testes de isolamento não pegaram porque usam
+  o cabeçalho, não o cookie.
+O backend continua barrando por login, perfil e conta ativa; o que falhou foi só a separação por ambiente.
 
-O QUE MUDA PARA QUEM USA
-Nada. Se alguém ainda tiver um resto do modelo antigo no navegador, ele é apagado ao sair ou ao entrar de novo.
+O QUE MUDA
+- backend/src/middlewares/clientMiddleware.js: passa a ler o token também do cookie, na mesma ordem do authRequired
+  (cabeçalho primeiro, cookie depois). Nada mais muda: super admin segue global; sem empresa no token continua fechado (-1).
+- backend/tests/tenant-cookie.test.js (novo, 6 testes, sem banco): cabeçalho e cookie dão o MESMO ambiente; cabeçalho tem
+  prioridade; super admin global; token sem empresa fecha; cookie inválido não define ambiente. Conferido: sem a correção
+  2 desses testes falham; com a correção os 6 passam.
 
-O QUE MUDA NO CÓDIGO (um arquivo, só frontend)
-- frontend/services/api.js: remove getToken() e o envio do cabeçalho Authorization (o cookie vai sozinho).
-  "temSessao()" passa a depender só dos dados do usuário guardados no login.
+COMO SUBIR (GitHub, mesmas pastas; só o backend, o Railway publica sozinho)
+  backend/src/middlewares/clientMiddleware.js   (substitui)
+  backend/tests/tenant-cookie.test.js           (novo)
 
-COMO SUBIR (GitHub)
-  frontend/services/api.js   (substitui)
+DEPOIS DE SUBIR
+- Peça a alguém do RH e a alguém do Núcleo para abrirem o módulo (precisa abrir sem a faixa vermelha).
+- Quem já está logado não precisa sair: o cookie atual passa a ser lido.
 
-COMO FOI CONFERIDO
-- Nenhum outro arquivo do portal usava getToken (conferido por busca no código). Lint sem erros novos; build do frontend ok.
-- O fluxo por cookie já foi validado ponta a ponta e está em produção desde o 20b.
+LIMITES DO QUE FOI CONFERIDO
+- O repositório não estava acessível nesta sessão, então não rodei a suíte completa (143 testes); rodei só os testes novos
+  contra o arquivo corrigido. A mudança é de 4 linhas. Se o CI (GitHub Actions) ficar verde após o upload, está fechado.
 
-SE ALGO DER ERRADO
-Vercel > Deployments > deployment anterior > Instant Rollback.
+CONFERÊNCIA DE DADOS (recomendada)
+Entre sexta 18:26 UTC e o conserto, quem entrou por cookie pode ter criado registros sem ambiente. Para listar as tabelas
+com empresa_id vazio, rode no banco:
+  SELECT CONCAT('SELECT ''', table_name, ''' AS tabela, COUNT(*) AS n FROM ', table_name,
+         ' WHERE empresa_id IS NULL UNION ALL')
+  FROM information_schema.columns WHERE table_schema = DATABASE() AND column_name = 'empresa_id';
+(copie o resultado, apague o último "UNION ALL" e execute). Linhas novas com empresa_id vazio são as afetadas.
