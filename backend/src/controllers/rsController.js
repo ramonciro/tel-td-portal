@@ -27,6 +27,8 @@ const erro = (res, status, msg, extra = {}) => res.status(status).json({ error: 
 const SETORES  = ["OPERACIONAL", "ESTRATÉGICO"];
 const STATUSES = ["EM ANDAMENTO", "ENTREGUE", "NÃO ENTREGUE", "CANCELADA"];
 const LIMITE_LISTA_MAX = 500;
+// Situação da turma em treinamento (R&S digita; 16/12/2026).
+const TURMA_STATUS = ["Aguardando início", "Em treinamento", "Finalizada"];
 
 function _soDataISO(v) {
   if (v === null || v === undefined || v === "") return null;
@@ -52,6 +54,12 @@ function _inteiro(v, campo, erros) {
     return 0;
   }
   return n;
+}
+
+// Número opcional: vazio = null ("ainda não preenchido"), diferente de 0.
+function _inteiroOpcional(v, campo, erros) {
+  if (v === null || v === undefined || v === "") return null;
+  return _inteiro(v, campo, erros);
 }
 
 function _texto(v, max, campo, erros, { obrigatorio = false } = {}) {
@@ -104,6 +112,13 @@ function validarRP(b, { exigirDataRecebimento = false } = {}) {
   const hcs_aprovados = _inteiro(b.hcs_aprovados, "hcs_aprovados", erros);
   const qtd_entregue  = _inteiro(b.qtd_entregue, "qtd_entregue", erros);
   const hcs_berco     = _inteiro(b.hcs_berco, "hcs_berco", erros);
+  // Turma em treinamento (16/12/2026): digitada pelo R&S; só RP operacional tem.
+  const hcs_1o_dia    = _inteiroOpcional(b.hcs_1o_dia, "HCS 1º dia Av. Técnica", erros);
+  const hcs_em_sala   = _inteiroOpcional(b.hcs_em_sala, "HCS em sala", erros);
+  const turmaStatusBruto = b.turma_status === undefined || b.turma_status === null ? "" : String(b.turma_status).trim();
+  const turma_status  = turmaStatusBruto ? (TURMA_STATUS.find((x) => x.toLowerCase() === turmaStatusBruto.toLowerCase()) || null) : null;
+  if (turmaStatusBruto && !turma_status) erros.push(`turma_status deve ser um de: ${TURMA_STATUS.join(", ")}`);
+  const turma_obs     = _texto(b.turma_obs, 500, "observação da turma", erros);
 
   // Campos que só existem para um dos setores são zerados no outro.
   const dados = {
@@ -118,6 +133,10 @@ function validarRP(b, { exigirDataRecebimento = false } = {}) {
     // 22/10/2026: berço só existe nas RPs ESTRATÉGICAS. Nas operacionais o berço
     // acontece depois da avaliação técnica, já no módulo Treinamento.
     hcs_berco: setor === "ESTRATÉGICO" ? hcs_berco : 0,
+    hcs_1o_dia:   setor === "OPERACIONAL" ? hcs_1o_dia : null,
+    hcs_em_sala:  setor === "OPERACIONAL" ? hcs_em_sala : null,
+    turma_status: setor === "OPERACIONAL" ? turma_status : null,
+    turma_obs:    setor === "OPERACIONAL" ? turma_obs : null,
   };
   return { erros, dados };
 }
@@ -152,11 +171,11 @@ function incoerencias(d) {
     const teto = Math.max(comTO, solicitados);
     if (d.hcs_aprovados > teto) {
       msgs.push(comTO > solicitados
-        ? `HC'S aprovados (${d.hcs_aprovados}) não pode ser maior que HC'S com TO (${comTO})`
-        : `HC'S aprovados (${d.hcs_aprovados}) não pode ser maior que HC'S solicitados (${solicitados})`);
+        ? `HC'S enviados para início da Av. Técnica (${d.hcs_aprovados}) não pode ser maior que HC'S com TO (${comTO})`
+        : `HC'S enviados para início da Av. Técnica (${d.hcs_aprovados}) não pode ser maior que HC'S solicitados (${solicitados})`);
     }
     if (d.qtd_entregue > d.hcs_aprovados)
-      msgs.push(`Qtd entregue (${d.qtd_entregue}) não pode ser maior que HC'S aprovados (${d.hcs_aprovados})`);
+      msgs.push(`Qtd entregue (${d.qtd_entregue}) não pode ser maior que HC'S enviados para início da Av. Técnica (${d.hcs_aprovados})`);
     if (d.status === "ENTREGUE" && !(d.qtd_entregue > 0))
       msgs.push("RP com status ENTREGUE precisa ter Qtd entregue maior que zero");
     return msgs;
@@ -180,7 +199,20 @@ const COLUNAS_RP = [
   "mes_referencia", "site", "setor", "chamado", "produto", "cargo", "data_recebimento", "status",
   "inicio_av_tecnica", "final_av_tecnica", "data_fechamento_vaga",
   "hcs", "hcs_com_to", "hcs_aprovados", "qtd_entregue", "hcs_berco", "observacoes",
+  "hcs_1o_dia", "hcs_em_sala", "turma_status", "turma_obs",
 ];
+
+// Avisos (NÃO bloqueiam): na Av. Técnica, quem compareceu no 1º dia e quem está em sala não passa de quem foi enviado.
+function avisosTurma(r) {
+  if (r.status === "CANCELADA" || !ehOperacional(r)) return [];
+  const enviados = Number(r.hcs_aprovados) || 0;
+  const msgs = [];
+  if (r.hcs_1o_dia != null && Number(r.hcs_1o_dia) > enviados)
+    msgs.push(`HCS 1º dia (${r.hcs_1o_dia}) maior que os enviados para início da Av. Técnica (${enviados})`);
+  if (r.hcs_em_sala != null && Number(r.hcs_em_sala) > enviados)
+    msgs.push(`HCS em sala (${r.hcs_em_sala}) maior que os enviados para início da Av. Técnica (${enviados})`);
+  return msgs;
+}
 
 // ─────────────────────────────────────────────────────────────────────────────
 // SPRINT 1 — CRUD
@@ -237,6 +269,8 @@ const listar = async (req, res) => {
       `SELECT COALESCE(SUM(CASE WHEN status <> 'CANCELADA' THEN hcs ELSE 0 END),0) AS hcs,
               COALESCE(SUM(CASE WHEN status <> 'CANCELADA' THEN hcs_com_to ELSE 0 END),0) AS hcs_com_to,
               COALESCE(SUM(CASE WHEN status <> 'CANCELADA' THEN hcs_aprovados ELSE 0 END),0) AS hcs_aprovados,
+              COALESCE(SUM(CASE WHEN status <> 'CANCELADA' THEN hcs_1o_dia ELSE 0 END),0) AS hcs_1o_dia,
+              COALESCE(SUM(CASE WHEN status <> 'CANCELADA' THEN hcs_em_sala ELSE 0 END),0) AS hcs_em_sala,
               COALESCE(SUM(CASE WHEN status <> 'CANCELADA' THEN qtd_entregue ELSE 0 END),0) AS qtd_entregue,
               COALESCE(SUM(CASE WHEN status <> 'CANCELADA' THEN hcs_berco ELSE 0 END),0) AS hcs_berco,
               COALESCE(SUM(CASE WHEN status <> 'CANCELADA' THEN hcs_convocados_berco ELSE 0 END),0) AS hcs_convocados_berco
@@ -258,7 +292,7 @@ const listar = async (req, res) => {
       numeros_incoerentes: incoerencias({
         status: r.status, setor: r.setor, hcs: Number(r.hcs) || 0, hcs_com_to: Number(r.hcs_com_to) || 0, hcs_aprovados: Number(r.hcs_aprovados) || 0, qtd_entregue: Number(r.qtd_entregue) || 0,
         hcs_berco: Number(r.hcs_berco) || 0, hcs_convocados_berco: Number(r.hcs_convocados_berco) || 0,
-      }).join(" · "),
+      }).concat(avisosTurma(r)).join(" · "),
     }));
     return res.json({ rps: itens, total, totais, page, limit, paginas: Math.max(Math.ceil(total / limit), 1), limite_dias: limiteDias });
   } catch (err) {
@@ -1294,7 +1328,9 @@ const exportarLista = async (req, res) => {
         prazo: r.status === "EM ANDAMENTO" ? (dias > limiteDias ? "Atrasada" : "No prazo") : "",
         dias_aberto: dias,
         inicio_av_tecnica: r.inicio_av_tecnica, final_av_tecnica: r.final_av_tecnica, data_fechamento_vaga: r.data_fechamento_vaga,
-        hcs: r.hcs, hcs_com_to: r.hcs_com_to, hcs_aprovados: r.hcs_aprovados, qtd_entregue: r.qtd_entregue,
+        hcs: r.hcs, hcs_com_to: r.hcs_com_to, hcs_aprovados: r.hcs_aprovados,
+        hcs_1o_dia: r.hcs_1o_dia ?? "", hcs_em_sala: r.hcs_em_sala ?? "", turma_status: r.turma_status || "", turma_obs: r.turma_obs || "",
+        qtd_entregue: r.qtd_entregue,
         hcs_berco: ehOperacional(r) ? "" : r.hcs_berco, hcs_convocados_berco: ehOperacional(r) ? "" : r.hcs_convocados_berco,
         observacoes: r.observacoes || "", comentarios: (comentarios.get(r.id) || []).join("\n"),
       };
@@ -1314,7 +1350,11 @@ const exportarLista = async (req, res) => {
         { titulo: "Fechamento da vaga", chave: "data_fechamento_vaga", formato: "data", largura: 13 },
         { titulo: "HC'S", chave: "hcs", formato: "inteiro", largura: 8 },
         { titulo: "HC'S com TO", chave: "hcs_com_to", formato: "inteiro", largura: 10 },
-        { titulo: "HC'S aprovados", chave: "hcs_aprovados", formato: "inteiro", largura: 10 },
+        { titulo: "HC'S enviados para início Av. Técnica", chave: "hcs_aprovados", formato: "inteiro", largura: 16 },
+        { titulo: "HCS 1º dia Av. Técnica", chave: "hcs_1o_dia", largura: 14 },
+        { titulo: "HCS em sala", chave: "hcs_em_sala", largura: 12 },
+        { titulo: "Situação da turma", chave: "turma_status", largura: 16 },
+        { titulo: "Obs. da turma", chave: "turma_obs", largura: 28 },
         { titulo: "Entregues", chave: "qtd_entregue", formato: "inteiro", largura: 10 },
         { titulo: "No berço", chave: "hcs_berco", largura: 10 },
         { titulo: "Convocados do berço", chave: "hcs_convocados_berco", largura: 12 },

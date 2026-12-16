@@ -65,6 +65,8 @@ const FORM_VAZIO = {
   data_recebimento: "", status: "EM ANDAMENTO",
   inicio_av_tecnica: "", final_av_tecnica: "", data_fechamento_vaga: "",
   hcs: "", hcs_com_to: "", hcs_aprovados: "", qtd_entregue: "", hcs_berco: "",
+  // Turma em treinamento (16/12/2026): digitado pelo R&S (nem todo site usa o portal)
+  hcs_1o_dia: "", hcs_em_sala: "", turma_status: "", turma_obs: "",
   observacoes: "",
   cliente_id: "", // cliente da RP (17/11/2026), do menu Clientes
 };
@@ -72,6 +74,7 @@ const FORM_VAZIO = {
 // ─── Modal de cadastro/edição ──────────────────────────────────────
 function RPModal({ open, rp, sites, onClose, onSaved }) {
   const [form, setForm] = useState(FORM_VAZIO);
+  const [aba, setAba] = useState("dados"); // "dados" | "turma" (aba "Turma em treinamento", só RP operacional)
   const [saving, setSaving] = useState(false);
   const [erro, setErro] = useState("");
   const [sugestoes, setSugestoes] = useState([]);
@@ -128,6 +131,10 @@ function RPModal({ open, rp, sites, onClose, onSaved }) {
         hcs_aprovados:rp.hcs_aprovados ?? "",
         qtd_entregue: rp.qtd_entregue  ?? "",
         hcs_berco:    rp.hcs_berco     ?? "",
+        hcs_1o_dia:   rp.hcs_1o_dia    ?? "",
+        hcs_em_sala:  rp.hcs_em_sala   ?? "",
+        turma_status: rp.turma_status  || "",
+        turma_obs:    rp.turma_obs     || "",
         observacoes:  rp.observacoes || "",
         cliente_id:   rp.cliente_id ? String(rp.cliente_id) : "",
       });
@@ -142,6 +149,7 @@ function RPModal({ open, rp, sites, onClose, onSaved }) {
     setConvQtd("1"); setConvObs("");
     if (rp?.id && rp.setor === "ESTRATÉGICO") carregarBerco(rp.id);
     setTurmasOrigem([]);
+    setAba("dados");
     if (rp?.id && rp.setor === "OPERACIONAL") {
       apiFetch(`/rs/rps/${rp.id}`).then((d) => setTurmasOrigem(Array.isArray(d?.turmas_vinculadas) ? d.turmas_vinculadas : [])).catch(() => {});
     }
@@ -228,6 +236,7 @@ function RPModal({ open, rp, sites, onClose, onSaved }) {
 
   if (!open) return null;
   const isEstr = form.setor === "ESTRATÉGICO";
+  const abaAtiva = isEstr ? "dados" : aba; // RP estratégica não tem a aba
 
   return (
     <div
@@ -255,6 +264,62 @@ function RPModal({ open, rp, sites, onClose, onSaved }) {
                      fontSize: 20, color: colors.textMuted, lineHeight: 1 }}>✕</button>
         </div>
 
+        {/* Abas (RP operacional): Dados da RP | Turma em treinamento */}
+        {!isEstr && (
+          <div role="tablist" style={{ display: "flex", gap: 6, margin: "-8px 0 18px", borderBottom: "1px solid #e2e8f0" }}>
+            {[["dados", "Dados da RP"], ["turma", "Turma em treinamento"]].map(([k, rotulo]) => (
+              <button key={k} type="button" role="tab" aria-selected={abaAtiva === k} onClick={() => setAba(k)} style={{
+                background: "none", border: "none", cursor: "pointer", fontFamily: "inherit",
+                padding: "9px 14px", fontSize: 13, fontWeight: abaAtiva === k ? 800 : 600,
+                color: abaAtiva === k ? colors.accent : colors.textMuted,
+                borderBottom: `2px solid ${abaAtiva === k ? colors.accent : "transparent"}`, marginBottom: -1,
+              }}>{rotulo}</button>
+            ))}
+          </div>
+        )}
+
+        {abaAtiva === "turma" && (
+          <div>
+            <p style={{ margin: "0 0 14px", fontSize: 12, color: colors.textMuted }}>
+              Preenchido pelo R&S, a partir do que o site informa (nem todo site usa o portal). Em branco = ainda não informado.
+            </p>
+            <div style={{ padding: 18, background: "#f8fafc", borderRadius: 12, border: "1px solid #e2e8f0" }}>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: 14 }}>
+                {[
+                  { field: "hcs_1o_dia",  label: "HCS 1º dia Av. Técnica", dica: "Quantos HCS compareceram no 1º dia da Avaliação Técnica." },
+                  { field: "hcs_em_sala", label: "HCS em sala",            dica: "Quantos HCS estão em sala (em treinamento) agora." },
+                ].map(({ field, label, dica }) => (
+                  <div key={field}>
+                    <label style={{ ...labelSt, fontSize: 10, color: "#b91c1c" }} title={dica}>{label}</label>
+                    <input type="number" min="0" value={form[field]} onChange={e => set(field, e.target.value)}
+                      style={{ ...inputSt, textAlign: "center", fontWeight: 800, fontSize: 20 }} />
+                  </div>
+                ))}
+                <div>
+                  <label style={{ ...labelSt, fontSize: 10 }}>Situação da turma</label>
+                  <select value={form.turma_status} onChange={e => set("turma_status", e.target.value)} style={{ ...inputSt, height: 49 }}>
+                    <option value="">Não informada</option>
+                    <option value="Aguardando início">Aguardando início</option>
+                    <option value="Em treinamento">Em treinamento</option>
+                    <option value="Finalizada">Finalizada</option>
+                  </select>
+                </div>
+              </div>
+              <div style={{ marginTop: 14 }}>
+                <label style={{ ...labelSt, fontSize: 10 }}>Observação da turma</label>
+                <textarea value={form.turma_obs} onChange={e => set("turma_obs", e.target.value)} rows={2} maxLength={500}
+                  placeholder="Ex.: 2 desistências na 1ª semana; turma 2 começa dia 14..."
+                  style={{ ...inputSt, resize: "vertical", minHeight: 56 }} />
+              </div>
+            </div>
+            <p style={{ margin: "10px 0 0", fontSize: 12, color: colors.textMuted }}>
+              HC'S enviados para início da Av. Técnica nesta RP: <strong style={{ color: colors.textPrimary }}>{fmtNum(form.hcs_aprovados)}</strong>.
+              Se o 1º dia ou o em sala passar desse número, a lista mostra um aviso (⚠), mas deixa salvar.
+            </p>
+          </div>
+        )}
+
+        <div style={{ display: abaAtiva === "turma" ? "none" : "block" }}>
         {/* Toggle Setor */}
         <div style={{ marginBottom: 20 }}>
           <label style={labelSt}>Setor *</label>
@@ -400,7 +465,7 @@ function RPModal({ open, rp, sites, onClose, onSaved }) {
             {[
               { field: "hcs",           label: "HC'S Solicitados" },
               { field: "hcs_com_to",    label: "HC'S com TO"      },
-              { field: "hcs_aprovados", label: "HC'S Aprovados"   },
+              { field: "hcs_aprovados", label: isEstr ? "HC'S Aprovados" : "HC'S Enviados p/ início Av. Técnica" },
               { field: "qtd_entregue",  label: "QTD Entregue"     },
               ...(isEstr ? [{ field: "hcs_berco", label: "No berço" }] : []),
             ].map(({ field, label }) => (
@@ -408,7 +473,7 @@ function RPModal({ open, rp, sites, onClose, onSaved }) {
                 <label style={{ ...labelSt, fontSize: 10 }} title={
                   field === "hcs_com_to" ? "Quantidade solicitada na RP somada a um percentual de reserva (turnover) para garantir a entrega."
                   : field === "hcs_berco" ? "Reserva: gente que passou na avaliação, mas não entrou na vaga. É à parte dos aprovados e da quantidade entregue. Quando um deles for convocado, use o botão 'Convocar do berço'."
-                  : field === "hcs_aprovados" ? (isEstr ? "Pode ser maior que os solicitados. O berço (reserva) é informado à parte." : "Pode ser maior que os solicitados, até o HC'S com TO.")
+                  : field === "hcs_aprovados" ? (isEstr ? "Pode ser maior que os solicitados. O berço (reserva) é informado à parte." : "Quantas pessoas foram enviadas para iniciar a Avaliação Técnica. Pode ser maior que os solicitados, até o HC'S com TO.")
                   : undefined
                 }>{label}</label>
                 <input type="number" min="0" value={form[field]}
@@ -429,9 +494,9 @@ function RPModal({ open, rp, sites, onClose, onSaved }) {
             </>
           ) : (
             <>
-              Aprovados podem passar do pedido do gestor, <strong>até o HC'S com TO</strong>
+              Os enviados para início da Av. Técnica podem passar do pedido do gestor, <strong>até o HC'S com TO</strong>
               {" "}(sem HC'S com TO preenchido, até os solicitados).
-              {" "}Regra: QTD Entregue não pode passar de HC'S Aprovados.
+              {" "}Regra: QTD Entregue não pode passar dos enviados para início da Av. Técnica.
             </>
           )}
         </div>
@@ -533,6 +598,8 @@ function RPModal({ open, rp, sites, onClose, onSaved }) {
             </div>
           </div>
         )}
+
+        </div>
 
         <div style={{ display: "flex", justifyContent: "flex-end", gap: 10, marginTop: 24 }}>
           <button onClick={onClose} disabled={saving} style={btnSec}>Cancelar</button>
@@ -688,7 +755,8 @@ export default function RPsPage() {
         stats={
           totais ? [
             { label: "HC'S Solicitados", value: fmtNum(totais.hcs) },
-            { label: "HC'S Aprovados",   value: fmtNum(totais.hcs_aprovados) },
+            { label: "Enviados p/ início Av. Técnica", value: fmtNum(totais.hcs_aprovados) },
+            { label: "HCS em sala",      value: fmtNum(totais.hcs_em_sala) },
             { label: "QTD Entregue",     value: fmtNum(totais.qtd_entregue) },
             ...(Number(totais.hcs_berco) > 0 ? [{ label: "No berço", value: fmtNum(totais.hcs_berco) }] : []),
           ] : []
@@ -787,7 +855,10 @@ export default function RPsPage() {
                   <Th>Chamado</Th><Th>Recebimento</Th><Th>Status</Th><Th>Prazo</Th>
                   {(showAmbos || filtroSetor === "OPERACIONAL") && <><Th>Início Av.</Th><Th>Final Av.</Th></>}
                   {filtroSetor === "ESTRATÉGICO" && <Th>Fechamento</Th>}
-                  <Th right>HC'S</Th><Th right>HC'S com TO</Th><Th right>Aprovados</Th>
+                  <Th right>HC'S</Th><Th right>HC'S com TO</Th>
+                  <Th right red wrap title="Nas RPs estratégicas, este número é o de aprovados.">HC'S enviados para início Av. Técnica</Th>
+                  <Th right red wrap title="Digitado pelo R&S: HCS que compareceram no 1º dia da Avaliação Técnica.">HCS 1º dia Av. Técnica</Th>
+                  <Th right red wrap title="Digitado pelo R&S: HCS em sala (em treinamento).">HCS em sala</Th>
                   <Th right>Entregue</Th>
                   <Th center>Comentários</Th>
                   {podeEditar && <Th center>Ações</Th>}
@@ -833,6 +904,13 @@ export default function RPsPage() {
                     <Td right bold>{fmtNum(rp.hcs)}</Td>
                     <Td right muted>{fmtNum(rp.hcs_com_to)}</Td>
                     <Td right>{fmtNum(rp.hcs_aprovados)}</Td>
+                    <Td right title={rp.turma_obs || undefined}>{rp.setor === "OPERACIONAL" ? fmtNum(rp.hcs_1o_dia) : "—"}</Td>
+                    <Td right title={[rp.turma_status, rp.turma_obs].filter(Boolean).join(" — ") || undefined}>
+                      {rp.setor === "OPERACIONAL" ? fmtNum(rp.hcs_em_sala) : "—"}
+                      {rp.setor === "OPERACIONAL" && rp.turma_status ? (
+                        <span style={{ display: "block", fontSize: 10, fontWeight: 700, color: colors.textMuted }}>{rp.turma_status}</span>
+                      ) : null}
+                    </Td>
                     <Td right bold style={{ color: colors.success }}>
                       {fmtNum(rp.qtd_entregue)}
                       {rp.setor !== "OPERACIONAL" && Number(rp.hcs_berco) > 0 ? (
@@ -871,6 +949,8 @@ export default function RPsPage() {
                     <td style={tdTotal}>{fmtNum(totais.hcs)}</td>
                     <td style={tdTotal}>{fmtNum(totais.hcs_com_to)}</td>
                     <td style={tdTotal}>{fmtNum(totais.hcs_aprovados)}</td>
+                    <td style={tdTotal}>{fmtNum(totais.hcs_1o_dia)}</td>
+                    <td style={tdTotal}>{fmtNum(totais.hcs_em_sala)}</td>
                     <td style={{ ...tdTotal, color: colors.success }}>{fmtNum(totais.qtd_entregue)}</td>
                     <td />
                     {podeEditar && <td />}
@@ -1303,20 +1383,22 @@ function SemClienteModal({ onClose, onSalvo }) {
 }
 
 // ─── Subcomponentes de tabela ──────────────────────────────────────
-function Th({ children, right, center }) {
+function Th({ children, right, center, red, wrap, title }) {
   return (
-    <th style={{
+    <th title={title} style={{
       padding: "10px 14px", textAlign: right ? "right" : center ? "center" : "left",
-      fontSize: 11, fontWeight: 700, color: colors.textMuted,
+      fontSize: 11, fontWeight: 700, color: red ? "#b91c1c" : colors.textMuted,
       textTransform: "uppercase", letterSpacing: ".04em",
-      borderBottom: "1px solid #e2e8f0", whiteSpace: "nowrap",
+      borderBottom: "1px solid #e2e8f0", whiteSpace: wrap ? "normal" : "nowrap",
+      ...(wrap ? { minWidth: 112, lineHeight: 1.25 } : null),
+      ...(red ? { background: "#fef2f2" } : null),
     }}>{children}</th>
   );
 }
 
-function Td({ children, right, bold, muted, style: extra }) {
+function Td({ children, right, bold, muted, style: extra, title }) {
   return (
-    <td style={{
+    <td title={title} style={{
       padding: "9px 14px",
       textAlign: right ? "right" : "left",
       color: muted ? colors.textMuted : bold ? colors.textPrimary : colors.textSecondary,
