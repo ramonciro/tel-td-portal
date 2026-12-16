@@ -23,8 +23,10 @@ const PERFIS = [
 const ASSISTENTE_PODE_EM = /^\/api\/(conteudo|preventivo|rotina|turma-aulas|treinamentos|turma-presenca|presenca-aulas|presenca-resumo|salas|reembolso-transporte|celulas-baby|instrutores-turma|provas-papel)\b/;
 // Números exclusivos deste arquivo (a leitura usa 7001/7002): se os dois arquivos semeassem os mesmos ids, as linhas do
 // segundo falhariam por chave duplicada e o teste ficaria cego justamente nessas tabelas.
-const BASE_A = 8001;
-const BASE_B = 8002;
+// Este arquivo também roda pelo cookie httpOnly (isolamento-escrita-por-cookie.test.js liga ISOLAMENTO_VIA=cookie): outros números.
+const VIA = process.env.ISOLAMENTO_VIA === "cookie" ? "cookie" : "cabecalho";
+const BASE_A = VIA === "cookie" ? 8011 : 8001;
+const BASE_B = BASE_A + 1;
 // /api/auth muda a senha/sessão do próprio usuário; backup e zerar não fazem sentido aqui.
 const IGNORAR = /^\/api\/auth\b|\/(logout|zerar|backup)\b/i;
 
@@ -40,7 +42,7 @@ async function foto() {
 }
 
 before(async () => {
-  api = await iniciar();
+  api = await iniciar({ via: VIA });
   const marca = Math.random().toString(36).slice(2, 7).toUpperCase();
   A = await F.criarEmpresa(`ZZA${marca}Ambiente`);
   B = await F.criarEmpresa(`ZZB${marca}Ambiente`);
@@ -101,6 +103,10 @@ test("o teste dispara centenas de requisições de escrita", () => {
   console.log(`# ${enviadas} requisições de escrita; respostas por status: ${JSON.stringify(uso.respostas)}`);
   assert.ok(enviadas > 500);
   assert.ok(tabelas.length >= 40);
+  // Prova de que a identificação (cabeçalho ou cookie) funcionou: se a API não reconhecesse o cookie, quase tudo seria 401
+  // e o teste de "nada mudou no ambiente B" passaria sem ter testado nada.
+  const naoAutenticadas = uso.respostas[401] || 0;
+  assert.ok(naoAutenticadas < enviadas * 0.2, `${naoAutenticadas} de ${enviadas} respostas foram 401 (modo ${VIA}): a identificação não está valendo`);
 });
 
 test("NENHUMA linha do ambiente B foi alterada, apagada ou criada por usuários do ambiente A", () => {

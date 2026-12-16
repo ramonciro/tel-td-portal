@@ -157,10 +157,10 @@ export default function RSConfiguracoes() {
               )}
               {previa.incoerentes?.total > 0 && (
                 <div style={{ ...hint, fontSize: 12, color: "#92400e", background: "#fffbeb", border: "1px solid #fde68a", borderRadius: 8, padding: "8px 12px", margin: "8px 0" }}>
-                  <strong>{previa.incoerentes.total} linha(s) com números que não fecham</strong> (aprovados maior que HC'S, ou entregues maior que aprovados). Elas serão importadas assim mesmo, mas aparecerão marcadas na lista de RPs para você corrigir. Exemplos:
+                  <strong>{previa.incoerentes.total} linha(s) com números que não fecham</strong> (enviados para início da Av. Técnica maior que HC'S, ou entregues maior que enviados). Elas serão importadas assim mesmo, mas aparecerão marcadas na lista de RPs para você corrigir. Exemplos:
                   <ul style={{ margin: "6px 0 0 18px", padding: 0 }}>
                     {previa.incoerentes.amostra.map((x, i) => (
-                      <li key={i}>{x.mes.slice(5)}/{x.mes.slice(0, 4)} · {x.site} · {x.produto}: HC'S {x.hcs}, aprovados {x.hcs_aprovados}, entregues {x.qtd_entregue}</li>
+                      <li key={i}>{x.mes.slice(5)}/{x.mes.slice(0, 4)} · {x.site} · {x.produto}: HC'S {x.hcs}, enviados Av. Téc. {x.hcs_aprovados}, entregues {x.qtd_entregue}</li>
                     ))}
                   </ul>
                 </div>

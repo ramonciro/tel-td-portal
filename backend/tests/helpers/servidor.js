@@ -5,7 +5,20 @@
 require("./ambiente");
 const http = require("http");
 
-async function iniciar() {
+// `via`: como o teste se identifica na API — "cabecalho" (Authorization: Bearer, o padrão histórico) ou "cookie" (cookie
+// httpOnly td_sessao, o que o navegador usa hoje). Em "cookie", métodos que alteram dados levam Origin de site permitido,
+// como o navegador faz. Os testes de isolamento rodam nos DOIS modos: um defeito que só aparece com cookie (como o do
+// clientMiddleware em 04/12/2026) não passa mais despercebido.
+const ORIGEM_NAVEGADOR = "https://tel-td-portal.vercel.app";
+function identificacao(via, token, metodo) {
+  if (!token) return {};
+  if (via !== "cookie") return { Authorization: `Bearer ${token}` };
+  const h = { Cookie: `td_sessao=${encodeURIComponent(token)}` };
+  if (!["GET", "HEAD", "OPTIONS"].includes(String(metodo).toUpperCase())) h.Origin = ORIGEM_NAVEGADOR;
+  return h;
+}
+
+async function iniciar({ via = "cabecalho" } = {}) {
   const { app } = require("../../src/index");
   require("../../src/lib/saudeBanco").marcarMigracoesOk(); // sem isto a API responde 503 "migrações em andamento"
   const server = http.createServer(app);
@@ -13,8 +26,7 @@ async function iniciar() {
   const base = `http://127.0.0.1:${server.address().port}`;
 
   async function chamar(metodo, caminho, { token, corpo } = {}) {
-    const headers = {};
-    if (token) headers.Authorization = `Bearer ${token}`;
+    const headers = { ...identificacao(via, token, metodo) };
     if (corpo !== undefined) headers["Content-Type"] = "application/json";
     const res = await fetch(base + caminho, { method: metodo, headers, body: corpo !== undefined ? JSON.stringify(corpo) : undefined });
     const texto = await res.text();
@@ -28,7 +40,7 @@ async function iniciar() {
     const form = new FormData();
     form.append("arquivo", new Blob([buffer]), nome);
     for (const [k, v] of Object.entries(campos)) form.append(k, v);
-    const res = await fetch(base + caminho, { method: "POST", headers: token ? { Authorization: `Bearer ${token}` } : {}, body: form });
+    const res = await fetch(base + caminho, { method: "POST", headers: identificacao(via, token, "POST"), body: form });
     const texto = await res.text();
     let json = null;
     try { json = JSON.parse(texto); } catch (_) { /* resposta não-JSON */ }
@@ -37,7 +49,7 @@ async function iniciar() {
 
   // Download binário (planilhas).
   async function baixar(caminho, { token } = {}) {
-    const res = await fetch(base + caminho, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
+    const res = await fetch(base + caminho, { headers: identificacao(via, token, "GET") });
     return { status: res.status, tipo: res.headers.get("content-type") || "", buffer: Buffer.from(await res.arrayBuffer()) };
   }
 

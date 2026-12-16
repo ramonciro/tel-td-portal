@@ -1,42 +1,25 @@
-PACOTE 27 (refeito) — R&S: "Enviados para início Av. Técnica" + Turma em treinamento DIGITADA pelo R&S (16/12/2026)
+PACOTE 23 - Testes de isolamento entre ambientes também pelo COOKIE (só testes; nenhum código de produção muda)
 
-ESTE PACOTE SUBSTITUI o pacote27-rs-turma-em-treinamento.zip enviado antes (aquele puxava dados do T&D; não use).
+Por quê: o navegador entra hoje pelo cookie httpOnly (td_sessao), mas os testes de isolamento só usavam o cabeçalho
+Authorization. O incidente de 04/12/2026 (RH e Núcleo sem ambiente pelo cookie) por isso passou despercebido.
 
-O QUE MUDA (página /rs/rps)
-1. A coluna "Aprovados" passa a se chamar "HC'S enviados para início Av. Técnica" (lista, cartão do topo, formulário da RP
-   operacional, textos de ajuda e mensagens de validação). Só o NOME mudou: campo e regras são os mesmos.
-   RP estratégica segue com "HC'S Aprovados" no formulário.
-2. Duas colunas novas na lista, em vermelho como no seu modelo, entre "enviados" e "Entregue":
-   HCS 1º dia Av. Técnica  e  HCS em sala. São DIGITADAS pelo R&S — nada é puxado de outros módulos.
-   Em branco = "—" (nunca 0 de mentira). A situação da turma aparece embaixo do número de "em sala".
-   Linha de TOTAL e cartão "HCS em sala" do topo somam todas as RPs do filtro (só o que foi digitado).
-3. Aba "Turma em treinamento" dentro da RP operacional (Nova RP / Editar RP), com:
-   HCS 1º dia Av. Técnica, HCS em sala, Situação da turma (Aguardando início / Em treinamento / Finalizada) e Observação.
-   Salva junto com a RP, no mesmo botão. RP estratégica não tem a aba.
-4. Regra: só AVISA. Se 1º dia ou em sala passar dos "enviados para início Av. Técnica", a lista mostra o ⚠ de
-   "números não fecham", mas deixa salvar. Número negativo ou situação fora da lista é recusado.
-5. A planilha "Exportar Excel" da lista acompanha: nome novo + colunas 1º dia, em sala, situação e obs. da turma.
-6. Gestor do R&S só visualiza (como já era). RPs estratégicas mostram "—".
+O que entra:
+- helpers/servidor.js: iniciar({ via: "cookie" }) identifica o usuário pelo cookie (com Origin nos métodos que alteram dados).
+- isolamento-entre-ambientes.test.js e isolamento-escrita.test.js: aceitam o modo cookie (números de semente próprios).
+- isolamento-por-cookie.test.js e isolamento-escrita-por-cookie.test.js (novos): rodam os dois testes acima pelo cookie.
+  Têm trava contra "passar no vazio": exigem rotas devolvendo dados do próprio ambiente e, na escrita, menos de 20% de 401.
+- sessao-paridade-cabecalho-cookie.test.js (novo): para 18 perfis × ~200 rotas GET, cabeçalho e cookie têm que dar o MESMO
+  status e o mesmo conteúdo (rankings de /api/analytics/* e planilhas só comparam status/forma, porque empatam e variam sozinhos).
 
-NÃO MUDA: Dashboard R&S e Relatório Mensal continuam dizendo "Aprovados" (você pediu só a página rps).
+Prova: reintroduzi de propósito o defeito do incidente (clientMiddleware ignorando o cookie). O teste antigo (cabeçalho) continuou
+verde; os três novos ficaram vermelhos. Defeito removido em seguida.
 
-BANCO
-Migração numerada nova (0002) cria 4 colunas NULL na tabela rps: hcs_1o_dia, hcs_em_sala, turma_status, turma_obs.
-Roda sozinha na subida do servidor, uma vez, e é segura para rodar de novo. RPs antigas ficam com "—".
+Arquivos (copie para a mesma pasta, substituindo; os 3 "novos" são arquivos novos):
+  backend/tests/helpers/servidor.js
+  backend/tests/isolamento-entre-ambientes.test.js
+  backend/tests/isolamento-escrita.test.js
+  backend/tests/isolamento-por-cookie.test.js            (novo)
+  backend/tests/isolamento-escrita-por-cookie.test.js    (novo)
+  backend/tests/sessao-paridade-cabecalho-cookie.test.js (novo)
 
-ARQUIVOS (copie por cima, mesmos caminhos do repositório)
-  backend/src/database/migracoes/0002_rps_turma_em_treinamento.js   (NOVO)
-  backend/src/controllers/rsController.js
-  backend/tests/rs-turma-treinamento.test.js                        (NOVO — 8 testes)
-  frontend/app/rs/rps/page.js
-Sem rota nova (o inventário de rotas não muda).
-
-COMO FOI CONFERIDO
-- Suíte do backend: 157 de 157 passando (149 de antes + 8 novos). Lint sem avisos. Build do frontend ok.
-- Tela conferida no navegador (lista com as colunas em vermelho, totais e a aba).
-- Testado: digitar/editar/limpar os números; vazio = null e não entra como 0; totais; aviso sem bloquear; valor negativo e
-  situação inválida recusados; gestor não grava; estratégica não guarda; planilha; migração repetida.
-
-DEPOIS DE SUBIR
-Atenção ao deploy: a migração roda na subida do backend (Railway). Se a subida demorar um pouco mais, é isso.
-Abra uma RP operacional > aba "Turma em treinamento" > preencha > Salvar; confira as colunas vermelhas na lista.
+Conferido: suíte completa 174/174 (com Pacote 28), lint sem avisos. A suíte fica ~4 min mais longa por causa dos testes pelo cookie.

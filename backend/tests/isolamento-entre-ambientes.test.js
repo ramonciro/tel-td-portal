@@ -18,6 +18,10 @@ const fs = require("fs");
 const path = require("path");
 
 const ARQUIVO_BASELINE = path.join(__dirname, "consultas-sem-ambiente.baseline.json");
+// Este arquivo roda duas vezes: com o token no cabeçalho (padrão) e pelo cookie httpOnly (isolamento-por-cookie.test.js,
+// que só liga ISOLAMENTO_VIA=cookie e carrega este). Números de semente diferentes para os dois modos não colidirem no banco.
+const VIA = process.env.ISOLAMENTO_VIA === "cookie" ? "cookie" : "cabecalho";
+const BASE_SEMENTE = VIA === "cookie" ? 7011 : 7001;
 
 // Todos os perfis do sistema. Superintendente e Assistente de Treinamento veem outros ambientes DE PROPÓSITO em telas
 // específicas (controllers com crossTenantRoles); para eles, mostrar dado do B só é aceito nas rotas listadas abaixo.
@@ -64,7 +68,7 @@ async function nucleo(emp, sent) {
 }
 
 before(async () => {
-  api = await iniciar();
+  api = await iniciar({ via: VIA });
   const marca = Math.random().toString(36).slice(2, 7).toUpperCase();
   sentA = `ZZA${marca}`;
   sentB = `ZZB${marca}`;
@@ -72,8 +76,8 @@ before(async () => {
   B = await F.criarEmpresa(`${sentB}Ambiente`);
   const nA = await nucleo(A, sentA);
   idsB = await nucleo(B, sentB);
-  const sa = await semearTodasAsTabelas(A.id, sentA, 7001);
-  const sb = await semearTodasAsTabelas(B.id, sentB, 7002);
+  const sa = await semearTodasAsTabelas(A.id, sentA, BASE_SEMENTE);
+  const sb = await semearTodasAsTabelas(B.id, sentB, BASE_SEMENTE + 1);
   console.log(`# sementes: ${sa.tabelas.length} tabelas no ambiente A, ${sb.tabelas.length} no B (${sb.falhas.length} tabelas não aceitaram a linha genérica)`);
 
   usuarios = {};
@@ -112,6 +116,12 @@ before(async () => {
 });
 after(async () => { await api.fechar(); await F.pool.end(); });
 
+test(`modo de identificação: ${VIA}`, () => {
+  // Em modo cookie, um cookie que a API não reconhecesse faria TODAS as rotas responderem 401 e o teste passaria "no vazio".
+  // As verificações abaixo ("o teste enxerga dados") cobram o contrário; aqui só deixamos o modo visível no relatório.
+  assert.ok(VIA === "cookie" || VIA === "cabecalho");
+});
+
 test("a semente cobre o banco: dezenas de tabelas receberam dados dos dois ambientes", async () => {
   const [[{ n }]] = await F.pool.query(
     "SELECT COUNT(DISTINCT TABLE_NAME) AS n FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND COLUMN_NAME = 'empresa_id'"
@@ -136,7 +146,7 @@ test("NENHUMA rota GET devolve dado do ambiente B para usuários do ambiente A",
 
 test("catraca: nenhuma consulta NOVA toca tabela de ambiente sem filtrar por empresa_id", () => {
   const atuais = Object.fromEntries([...espia.registro.entries()].sort());
-  if (process.env.UPDATE_BASELINE === "1") {
+  if (process.env.UPDATE_BASELINE === "1" && VIA === "cabecalho") {
     fs.writeFileSync(ARQUIVO_BASELINE, JSON.stringify(atuais, null, 2) + "\n");
     console.log(`# baseline gravado: ${Object.keys(atuais).length} consultas`);
     return;

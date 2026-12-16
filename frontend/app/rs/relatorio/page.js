@@ -156,11 +156,11 @@ export default function RSRelatorioPage() {
     ["RPs recebidas", "total_rps", "n", "neutro"],
     ["HC'S solicitados", "hcs", "n", "neutro"],
     ["HC'S com TO", "hcs_com_to", "n", null],
-    ["HC'S aprovados", "hcs_aprovados", "n", "subir"],
+    ["HC'S enviados p/ Av. Técnica", "hcs_aprovados", "n", "subir"],
     ["HC'S entregues", "qtd_entregue", "n", "subir"],
     ["Vagas pendentes (em andamento)", "pendentes", "n", "descer"],
     ["Vagas não atendidas (não entregues)", "nao_atendidas", "n", null],
-    ["Taxa de aprovação", "taxa_aprovacao", "t", "subir"],
+    ["Taxa de envio p/ Av. Técnica", "taxa_aprovacao", "t", "subir"],
     ["Taxa de entrega", "taxa_entrega", "t", "subir"],
   ] : [];
 
@@ -213,7 +213,7 @@ export default function RSRelatorioPage() {
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))", gap: 10, marginBottom: 14 }}>
             <StatCard title="RPs" value={fmtNum(K.total_rps)} accent={colors.accent} />
             <StatCard title="HC'S solicitados" value={fmtNum(K.hcs)} accent="#2563eb" />
-            <StatCard title="HC'S aprovados" value={fmtNum(K.hcs_aprovados)} accent="#7c3aed" subtitle={`Taxa ${fmtTaxa(K.taxa_aprovacao)}`} />
+            <StatCard title="HC'S enviados p/ Av. Técnica" value={fmtNum(K.hcs_aprovados)} accent="#7c3aed" subtitle={`Taxa ${fmtTaxa(K.taxa_aprovacao)}`} />
             <StatCard title="HC'S entregues" value={fmtNum(K.qtd_entregue)} accent={colors.success}
               subtitle={<span style={{ color: corTaxa(K.taxa_entrega), fontWeight: 700 }}>Taxa {fmtTaxa(K.taxa_entrega)}</span>} />
             <StatCard title="Vagas pendentes" value={fmtNum(K.pendentes)} accent={colors.warning} subtitle="RPs em andamento" />
@@ -277,7 +277,7 @@ export default function RSRelatorioPage() {
                   <thead>
                     <tr style={{ background: "#f8fafc" }}>
                       <th style={thSt}>Mês</th>
-                      {["RPs", "HC'S", "Aprovados", "Entregues", "Taxa aprovação", "Taxa entrega", "Pendentes"].map((h) => <th key={h} style={{ ...thSt, textAlign: "right" }}>{h}</th>)}
+                      {["RPs", "HC'S", "Enviados Av. Téc.", "Entregues", "Taxa de envio", "Taxa entrega", "Pendentes"].map((h) => <th key={h} style={{ ...thSt, textAlign: "right" }}>{h}</th>)}
                     </tr>
                   </thead>
                   <tbody>

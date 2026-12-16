@@ -659,11 +659,11 @@ const exportar = async (req, res) => {
       ["RPs recebidas", "total_rps", "inteiro", "pct"],
       ["HC'S solicitados", "hcs", "inteiro", "pct"],
       ["HC'S com TO", "hcs_com_to", "inteiro", null],
-      ["HC'S aprovados", "hcs_aprovados", "inteiro", "pct"],
+      ["HC'S enviados p/ Av. Técnica", "hcs_aprovados", "inteiro", "pct"],
       ["HC'S entregues", "qtd_entregue", "inteiro", "pct"],
       ["Vagas pendentes (RPs em andamento)", "pendentes", "inteiro", "pct"],
       ["Vagas não atendidas (RPs não entregues)", "nao_atendidas", "inteiro", null],
-      ["Taxa de aprovação", "taxa_aprovacao", "percentual", "pp"],
+      ["Taxa de envio p/ Av. Técnica", "taxa_aprovacao", "percentual", "pp"],
       ["Taxa de entrega", "taxa_entrega", "percentual", "pp"],
     ];
     for (const [rot, chave, fmt, tipoVar] of linhasKpi) {
@@ -709,7 +709,7 @@ const exportar = async (req, res) => {
       { titulo: rotuloTitulo, chave: "rotulo" },
       { titulo: "RPs", chave: "total_rps", formato: "inteiro" },
       { titulo: "HC'S", chave: "hcs", formato: "inteiro" },
-      { titulo: "APROVADOS", chave: "hcs_aprovados", formato: "inteiro" },
+      { titulo: "ENVIADOS AV. TÉC.", chave: "hcs_aprovados", formato: "inteiro" },
       { titulo: "ENTREGUES", chave: "qtd_entregue", formato: "inteiro" },
       { titulo: "TAXA ENTREGA", chave: "taxa_entrega", formato: "percentual" },
       { titulo: "PENDENTES", chave: "pendentes", formato: "inteiro" },
@@ -736,7 +736,7 @@ const exportar = async (req, res) => {
     const colFinais = [
       { titulo: "HC'S", chave: "hcs", largura: 8, formato: "inteiro" },
       { titulo: "HC'S COM TO", chave: "hcs_com_to", largura: 12, formato: "inteiro" },
-      { titulo: "HC'S APROVADOS", chave: "hcs_aprovados", largura: 14, formato: "inteiro" },
+      { titulo: "HC'S ENVIADOS AV. TÉC.", chave: "hcs_aprovados", largura: 16, formato: "inteiro" },
       { titulo: "QTD ENTREGUE", chave: "qtd_entregue", largura: 13, formato: "inteiro" },
       { titulo: "OBSERVAÇÕES", chave: "observacoes", largura: 36 },
       { titulo: "COMENTÁRIOS", chave: "comentarios", largura: 60 },
@@ -782,7 +782,7 @@ const exportar = async (req, res) => {
     const colPC = (t) => [
       { titulo: t, chave: "rotulo" }, { titulo: "RPs", chave: "total_rps", formato: "inteiro" },
       { titulo: "HC'S", chave: "hcs", formato: "inteiro" }, { titulo: "COM TO", chave: "hcs_com_to", formato: "inteiro" },
-      { titulo: "APROVADOS", chave: "hcs_aprovados", formato: "inteiro" }, { titulo: "ENTREGUES", chave: "qtd_entregue", formato: "inteiro" },
+      { titulo: "ENVIADOS AV. TÉC.", chave: "hcs_aprovados", formato: "inteiro" }, { titulo: "ENTREGUES", chave: "qtd_entregue", formato: "inteiro" },
       { titulo: "TAXA ENTREGA", chave: "taxa_entrega", formato: "percentual" }, { titulo: "PENDENTES", chave: "pendentes", formato: "inteiro" },
     ];
     const somaGrupo = (arr) => {
@@ -803,7 +803,7 @@ const exportar = async (req, res) => {
         { titulo: "RECEBIMENTO", chave: "data_recebimento", largura: 14, formato: "data" },
         { titulo: "DIAS EM ABERTO", chave: "dias", largura: 14, formato: "inteiro" },
         { titulo: `ATRASADA (> ${r.em_aberto.limite_dias} DIAS)`, chave: "atrasada", largura: 20 },
-        { titulo: "HC'S", chave: "hcs", largura: 8, formato: "inteiro" }, { titulo: "APROVADOS", chave: "hcs_aprovados", largura: 12, formato: "inteiro" },
+        { titulo: "HC'S", chave: "hcs", largura: 8, formato: "inteiro" }, { titulo: "ENVIADOS AV. TÉC.", chave: "hcs_aprovados", largura: 12, formato: "inteiro" },
         { titulo: "ENTREGUES", chave: "qtd_entregue", largura: 12, formato: "inteiro" }, { titulo: "PENDENTES", chave: "pendentes", largura: 12, formato: "inteiro" },
       ],
       linhas: r.em_aberto.todos.map((x) => ({ ...x, mes: rotuloMes(x.mes), cargo: x.cargo || "", atrasada: x.atrasada ? "SIM" : "" })),
@@ -816,9 +816,9 @@ const exportar = async (req, res) => {
         nomeAba: "POR MÊS",
         colunas: [
           { titulo: "MÊS", chave: "mes", largura: 18 }, { titulo: "RPs", chave: "total_rps", formato: "inteiro" },
-          { titulo: "HC'S", chave: "hcs", formato: "inteiro" }, { titulo: "APROVADOS", chave: "hcs_aprovados", formato: "inteiro", largura: 14 },
+          { titulo: "HC'S", chave: "hcs", formato: "inteiro" }, { titulo: "ENVIADOS AV. TÉC.", chave: "hcs_aprovados", formato: "inteiro", largura: 14 },
           { titulo: "ENTREGUES", chave: "qtd_entregue", formato: "inteiro", largura: 14 },
-          { titulo: "TAXA APROVAÇÃO", chave: "taxa_aprovacao", formato: "percentual", largura: 16 },
+          { titulo: "TAXA DE ENVIO AV. TÉC.", chave: "taxa_aprovacao", formato: "percentual", largura: 16 },
           { titulo: "TAXA ENTREGA", chave: "taxa_entrega", formato: "percentual", largura: 14 },
           { titulo: "PENDENTES", chave: "pendentes", formato: "inteiro", largura: 12 },
         ],
@@ -1041,7 +1041,7 @@ const importarPlanilha = async (req, res) => {
           chamado: String(row["CHAMADO"]??row["N CHAMADO"]??"").trim().slice(0, 200)||null,
           hcs:           _normInt(row["HCS"] ?? row["HC'S"] ?? row["HCS SOLICITADOS"]),
           hcs_com_to:    _normInt(row["HC'S COM TO"] ?? row["HCS COM TO"] ?? row["META COM RESERVA"]),
-          hcs_aprovados: _normInt(row["HCS APROVADOS"] ?? row["HC'S APROVADOS"]),
+          hcs_aprovados: _normInt(row["HCS APROVADOS"] ?? row["HC'S APROVADOS"] ?? row["HC'S ENVIADOS PARA INICIO AV. TECNICA"] ?? row["HCS ENVIADOS PARA INICIO AV. TECNICA"]),
           qtd_entregue:  _normInt(row["QTD ENTREGUE"] ?? row["ENTREGUE"]),
         };
         // Datas incoerentes na planilha: mantém a linha, mas sem o par inválido.

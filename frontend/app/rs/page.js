@@ -42,7 +42,7 @@ function SetorCard({ titulo, dados, cor }) {
         {[
           { l: "RPs",       v: dados?.rps           },
           { l: "HC'S",      v: dados?.hcs           },
-          { l: "Aprovados", v: dados?.hcs_aprovados },
+          { l: "Enviados Av. Téc.", v: dados?.hcs_aprovados },
           { l: "Entregue",  v: dados?.qtd_entregue  },
         ].map(({ l, v }) => (
           <div key={l} style={{ textAlign: "center" }}>
@@ -192,8 +192,8 @@ export default function RSDashboardPage() {
 
           {/* Linha 2: taxas e atrasos */}
           <div {...cascata(0.05)} className={`rs-cascade ${revelado ? "rs-play" : ""} rs-grid-3`} style={{ marginBottom: 14 }}>
-            <StatCard title="Taxa de aprovação" value={fmtTaxa(K.taxa_aprovacao)} accent={colors.purple || "#7c3aed"}
-              subtitle="aprovados ÷ solicitados"
+            <StatCard title="Taxa de envio p/ Av. Técnica" value={fmtTaxa(K.taxa_aprovacao)} accent={colors.purple || "#7c3aed"}
+              subtitle="enviados ÷ solicitados"
               helper={<Variacao valor={V.taxa_aprovacao} tipo="pp" melhor="subir" rotulo="vs mês anterior" />} />
             <StatCard title="Taxa de entrega" value={<span style={{ color: corTaxa(K.taxa_entrega) }}>{fmtTaxa(K.taxa_entrega)}</span>} accent={corTaxa(K.taxa_entrega)}
               subtitle="entregues ÷ solicitados"
@@ -212,7 +212,7 @@ export default function RSDashboardPage() {
             {[
               ["RPs", fmtNum(data.acumulado_ano.kpis.total_rps)],
               ["HC'S solicitados", fmtNum(data.acumulado_ano.kpis.hcs)],
-              ["Aprovados", fmtNum(data.acumulado_ano.kpis.hcs_aprovados)],
+              ["Enviados p/ Av. Técnica", fmtNum(data.acumulado_ano.kpis.hcs_aprovados)],
               ["Entregues", fmtNum(data.acumulado_ano.kpis.qtd_entregue)],
               ["Taxa de entrega", fmtTaxa(data.acumulado_ano.kpis.taxa_entrega)],
             ].map(([l, v]) => (
@@ -232,7 +232,7 @@ export default function RSDashboardPage() {
               <p style={cardTitle}>Do pedido à entrega (HC'S)</p>
               <Funil revelado={revelado} etapas={[
                 { label: "Solicitados", valor: K.hcs, cor: colors.primary },
-                { label: "Aprovados", valor: K.hcs_aprovados, cor: colors.purple || "#7c3aed" },
+                { label: "Enviados p/ Av. Técnica", valor: K.hcs_aprovados, cor: colors.purple || "#7c3aed" },
                 { label: "Entregues", valor: K.qtd_entregue, cor: colors.success },
               ]} />
             </div>
@@ -272,7 +272,7 @@ export default function RSDashboardPage() {
             <div {...cascata(0.22)} className={`rs-cascade ${revelado ? "rs-play" : ""}`} style={{ ...card, animationDelay: ".22s" }}>
               <p style={cardTitle}>Tendência · taxas (últimos 6 meses)</p>
               <GraficoLinha dados={data.tendencia} eixoX="mes" revelado={revelado} linhas={[
-                { key: "taxa_aprovacao", label: "Taxa de aprovação", cor: colors.purple || "#7c3aed", sufixo: "%" },
+                { key: "taxa_aprovacao", label: "Taxa de envio p/ Av. Técnica", cor: colors.purple || "#7c3aed", sufixo: "%" },
                 { key: "taxa_entrega", label: "Taxa de entrega", cor: colors.success, sufixo: "%" },
               ]} />
             </div>
