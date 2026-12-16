@@ -109,6 +109,7 @@ function validarRP(b, { exigirDataRecebimento = false } = {}) {
   const obs     = _texto(b.observacoes, 5000, "observacoes", erros);
   const hcs           = _inteiro(b.hcs, "hcs", erros);
   const hcs_com_to    = _inteiro(b.hcs_com_to, "hcs_com_to", erros);
+  const hcs_reposicao = _inteiro(b.hcs_reposicao, "HC'S Reposição", erros);
   const hcs_aprovados = _inteiro(b.hcs_aprovados, "hcs_aprovados", erros);
   const qtd_entregue  = _inteiro(b.qtd_entregue, "qtd_entregue", erros);
   const hcs_berco     = _inteiro(b.hcs_berco, "hcs_berco", erros);
@@ -129,7 +130,7 @@ function validarRP(b, { exigirDataRecebimento = false } = {}) {
     inicio_av_tecnica:    setor === "OPERACIONAL" ? datas.inicio_av_tecnica : null,
     final_av_tecnica:     setor === "OPERACIONAL" ? datas.final_av_tecnica : null,
     data_recebimento: datas.data_recebimento,
-    hcs, hcs_com_to, hcs_aprovados, qtd_entregue,
+    hcs, hcs_com_to, hcs_reposicao, hcs_aprovados, qtd_entregue,
     // 22/10/2026: berço só existe nas RPs ESTRATÉGICAS. Nas operacionais o berço
     // acontece depois da avaliação técnica, já no módulo Treinamento.
     hcs_berco: setor === "ESTRATÉGICO" ? hcs_berco : 0,
@@ -198,7 +199,7 @@ function incoerencias(d) {
 const COLUNAS_RP = [
   "mes_referencia", "site", "setor", "chamado", "produto", "cargo", "data_recebimento", "status",
   "inicio_av_tecnica", "final_av_tecnica", "data_fechamento_vaga",
-  "hcs", "hcs_com_to", "hcs_aprovados", "qtd_entregue", "hcs_berco", "observacoes",
+  "hcs", "hcs_com_to", "hcs_reposicao", "hcs_aprovados", "qtd_entregue", "hcs_berco", "observacoes",
   "hcs_1o_dia", "hcs_em_sala", "turma_status", "turma_obs",
 ];
 
@@ -268,6 +269,7 @@ const listar = async (req, res) => {
       // RPs canceladas não entram nos totais de HC'S (mesma regra do Dashboard e do Relatório)
       `SELECT COALESCE(SUM(CASE WHEN status <> 'CANCELADA' THEN hcs ELSE 0 END),0) AS hcs,
               COALESCE(SUM(CASE WHEN status <> 'CANCELADA' THEN hcs_com_to ELSE 0 END),0) AS hcs_com_to,
+              COALESCE(SUM(CASE WHEN status <> 'CANCELADA' THEN hcs_reposicao ELSE 0 END),0) AS hcs_reposicao,
               COALESCE(SUM(CASE WHEN status <> 'CANCELADA' THEN hcs_aprovados ELSE 0 END),0) AS hcs_aprovados,
               COALESCE(SUM(CASE WHEN status <> 'CANCELADA' THEN hcs_1o_dia ELSE 0 END),0) AS hcs_1o_dia,
               COALESCE(SUM(CASE WHEN status <> 'CANCELADA' THEN hcs_em_sala ELSE 0 END),0) AS hcs_em_sala,
@@ -1041,6 +1043,7 @@ const importarPlanilha = async (req, res) => {
           chamado: String(row["CHAMADO"]??row["N CHAMADO"]??"").trim().slice(0, 200)||null,
           hcs:           _normInt(row["HCS"] ?? row["HC'S"] ?? row["HCS SOLICITADOS"]),
           hcs_com_to:    _normInt(row["HC'S COM TO"] ?? row["HCS COM TO"] ?? row["META COM RESERVA"]),
+          hcs_reposicao: _normInt(row["HCS REPOSICAO"] ?? row["HC'S REPOSICAO"]),
           hcs_aprovados: _normInt(row["HCS APROVADOS"] ?? row["HC'S APROVADOS"] ?? row["HC'S ENVIADOS PARA INICIO AV. TECNICA"] ?? row["HCS ENVIADOS PARA INICIO AV. TECNICA"]),
           qtd_entregue:  _normInt(row["QTD ENTREGUE"] ?? row["ENTREGUE"]),
         };
@@ -1136,14 +1139,14 @@ const importarPlanilha = async (req, res) => {
           valores.push(
             empresa_id, r.mes_referencia, r.site, r.setor, r.chamado, r.produto, r.cargo,
             r.data_recebimento, r.status, r.inicio_av_tecnica, r.final_av_tecnica, r.data_fechamento_vaga,
-            r.hcs, r.hcs_com_to, r.hcs_aprovados, r.qtd_entregue, req.user?.id || null
+            r.hcs, r.hcs_com_to, r.hcs_reposicao, r.hcs_aprovados, r.qtd_entregue, req.user?.id || null
           );
-          return "(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)";
+          return "(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)";
         });
         await conn.query(
           `INSERT INTO rps (empresa_id, mes_referencia, site, setor, chamado, produto, cargo,
              data_recebimento, status, inicio_av_tecnica, final_av_tecnica, data_fechamento_vaga,
-             hcs, hcs_com_to, hcs_aprovados, qtd_entregue, created_by)
+             hcs, hcs_com_to, hcs_reposicao, hcs_aprovados, qtd_entregue, created_by)
            VALUES ${marcadores.join(",")}`,
           valores
         );
@@ -1328,7 +1331,7 @@ const exportarLista = async (req, res) => {
         prazo: r.status === "EM ANDAMENTO" ? (dias > limiteDias ? "Atrasada" : "No prazo") : "",
         dias_aberto: dias,
         inicio_av_tecnica: r.inicio_av_tecnica, final_av_tecnica: r.final_av_tecnica, data_fechamento_vaga: r.data_fechamento_vaga,
-        hcs: r.hcs, hcs_com_to: r.hcs_com_to, hcs_aprovados: r.hcs_aprovados,
+        hcs: r.hcs, hcs_com_to: r.hcs_com_to, hcs_reposicao: r.hcs_reposicao, hcs_aprovados: r.hcs_aprovados,
         hcs_1o_dia: r.hcs_1o_dia ?? "", hcs_em_sala: r.hcs_em_sala ?? "", turma_status: r.turma_status || "", turma_obs: r.turma_obs || "",
         qtd_entregue: r.qtd_entregue,
         hcs_berco: ehOperacional(r) ? "" : r.hcs_berco, hcs_convocados_berco: ehOperacional(r) ? "" : r.hcs_convocados_berco,
@@ -1350,6 +1353,7 @@ const exportarLista = async (req, res) => {
         { titulo: "Fechamento da vaga", chave: "data_fechamento_vaga", formato: "data", largura: 13 },
         { titulo: "HC'S", chave: "hcs", formato: "inteiro", largura: 8 },
         { titulo: "HC'S com TO", chave: "hcs_com_to", formato: "inteiro", largura: 10 },
+        { titulo: "HC'S Reposição", chave: "hcs_reposicao", formato: "inteiro", largura: 12 },
         { titulo: "HC'S enviados para início Av. Técnica", chave: "hcs_aprovados", formato: "inteiro", largura: 16 },
         { titulo: "HCS 1º dia Av. Técnica", chave: "hcs_1o_dia", largura: 14 },
         { titulo: "HCS em sala", chave: "hcs_em_sala", largura: 12 },

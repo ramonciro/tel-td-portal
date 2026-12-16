@@ -64,7 +64,7 @@ const FORM_VAZIO = {
   chamado: "", produto: "", cargo: "",
   data_recebimento: "", status: "EM ANDAMENTO",
   inicio_av_tecnica: "", final_av_tecnica: "", data_fechamento_vaga: "",
-  hcs: "", hcs_com_to: "", hcs_aprovados: "", qtd_entregue: "", hcs_berco: "",
+  hcs: "", hcs_com_to: "", hcs_reposicao: "", hcs_aprovados: "", qtd_entregue: "", hcs_berco: "",
   // Turma em treinamento (16/12/2026): digitado pelo R&S (nem todo site usa o portal)
   hcs_1o_dia: "", hcs_em_sala: "", turma_status: "", turma_obs: "",
   observacoes: "",
@@ -128,6 +128,7 @@ function RPModal({ open, rp, sites, onClose, onSaved }) {
         data_fechamento_vaga: rp.data_fechamento_vaga ? rp.data_fechamento_vaga.slice(0, 10) : "",
         hcs:          rp.hcs          ?? "",
         hcs_com_to:   rp.hcs_com_to   ?? "",
+        hcs_reposicao: rp.hcs_reposicao ?? "",
         hcs_aprovados:rp.hcs_aprovados ?? "",
         qtd_entregue: rp.qtd_entregue  ?? "",
         hcs_berco:    rp.hcs_berco     ?? "",
@@ -465,6 +466,7 @@ function RPModal({ open, rp, sites, onClose, onSaved }) {
             {[
               { field: "hcs",           label: "HC'S Solicitados" },
               { field: "hcs_com_to",    label: "HC'S com TO"      },
+              { field: "hcs_reposicao", label: "HC'S Reposição"    },
               { field: "hcs_aprovados", label: isEstr ? "HC'S Aprovados" : "HC'S Enviados p/ início Av. Técnica" },
               { field: "qtd_entregue",  label: "QTD Entregue"     },
               ...(isEstr ? [{ field: "hcs_berco", label: "No berço" }] : []),
@@ -472,6 +474,7 @@ function RPModal({ open, rp, sites, onClose, onSaved }) {
               <div key={field}>
                 <label style={{ ...labelSt, fontSize: 10 }} title={
                   field === "hcs_com_to" ? "Quantidade solicitada na RP somada a um percentual de reserva (turnover) para garantir a entrega."
+                  : field === "hcs_reposicao" ? "Quantidade de HCs desta RP que são de reposição. Número informativo: não entra nas regras dos demais."
                   : field === "hcs_berco" ? "Reserva: gente que passou na avaliação, mas não entrou na vaga. É à parte dos aprovados e da quantidade entregue. Quando um deles for convocado, use o botão 'Convocar do berço'."
                   : field === "hcs_aprovados" ? (isEstr ? "Pode ser maior que os solicitados. O berço (reserva) é informado à parte." : "Quantas pessoas foram enviadas para iniciar a Avaliação Técnica. Pode ser maior que os solicitados, até o HC'S com TO.")
                   : undefined
@@ -855,7 +858,7 @@ export default function RPsPage() {
                   <Th>Chamado</Th><Th>Recebimento</Th><Th>Status</Th><Th>Prazo</Th>
                   {(showAmbos || filtroSetor === "OPERACIONAL") && <><Th>Início Av.</Th><Th>Final Av.</Th></>}
                   {filtroSetor === "ESTRATÉGICO" && <Th>Fechamento</Th>}
-                  <Th right>HC'S</Th><Th right>HC'S com TO</Th>
+                  <Th right>HC'S</Th><Th right>HC'S com TO</Th><Th right>HC'S Reposição</Th>
                   <Th right red wrap title="Nas RPs estratégicas, este número é o de aprovados.">HC'S enviados para início Av. Técnica</Th>
                   <Th right red wrap title="Digitado pelo R&S: HCS que compareceram no 1º dia da Avaliação Técnica.">HCS 1º dia Av. Técnica</Th>
                   <Th right red wrap title="Digitado pelo R&S: HCS em sala (em treinamento).">HCS em sala</Th>
@@ -903,6 +906,7 @@ export default function RPsPage() {
                     {filtroSetor === "ESTRATÉGICO" && <Td muted>{fmtDate(rp.data_fechamento_vaga)}</Td>}
                     <Td right bold>{fmtNum(rp.hcs)}</Td>
                     <Td right muted>{fmtNum(rp.hcs_com_to)}</Td>
+                    <Td right muted>{fmtNum(rp.hcs_reposicao)}</Td>
                     <Td right>{fmtNum(rp.hcs_aprovados)}</Td>
                     <Td right title={rp.turma_obs || undefined}>{rp.setor === "OPERACIONAL" ? fmtNum(rp.hcs_1o_dia) : "—"}</Td>
                     <Td right title={[rp.turma_status, rp.turma_obs].filter(Boolean).join(" — ") || undefined}>
@@ -948,6 +952,7 @@ export default function RPsPage() {
                     </td>
                     <td style={tdTotal}>{fmtNum(totais.hcs)}</td>
                     <td style={tdTotal}>{fmtNum(totais.hcs_com_to)}</td>
+                    <td style={tdTotal}>{fmtNum(totais.hcs_reposicao)}</td>
                     <td style={tdTotal}>{fmtNum(totais.hcs_aprovados)}</td>
                     <td style={tdTotal}>{fmtNum(totais.hcs_1o_dia)}</td>
                     <td style={tdTotal}>{fmtNum(totais.hcs_em_sala)}</td>

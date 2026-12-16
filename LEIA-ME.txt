@@ -1,25 +1,19 @@
-PACOTE 23 - Testes de isolamento entre ambientes também pelo COOKIE (só testes; nenhum código de produção muda)
+PACOTE 29 - R&S: nova coluna "HC'S Reposição" na lista de RPs (logo depois de "HC'S com TO")
 
-Por quê: o navegador entra hoje pelo cookie httpOnly (td_sessao), mas os testes de isolamento só usavam o cabeçalho
-Authorization. O incidente de 04/12/2026 (RH e Núcleo sem ambiente pelo cookie) por isso passou despercebido.
+O que muda:
+- Lista de Requisições (/rs/rps): coluna "HC'S Reposição" após "HC'S com TO", com total no rodapé (não soma canceladas).
+- Formulário da RP (operacional e estratégica): campo "HC'S Reposição" no bloco Headcount, também depois de "HC'S com TO".
+- Excel da lista (Exportar Excel): coluna "HC'S Reposição" na mesma posição.
+- Importação de planilha: lê a coluna "HC'S Reposição" (ou "HCS Reposição"), se existir.
+- É um número digitado pelo R&S, só informativo: não entra nas regras de coerência dos demais números. Em branco = 0.
+- Banco: 1 coluna nova em rps (hcs_reposicao INT NOT NULL DEFAULT 0). A migração 0003 roda SOZINHA no deploy
+  (o log do Railway mostra "aplicando 0003_rps_hcs_reposicao…"); nada a rodar à mão. RPs antigas ficam com 0.
+- Dashboard e Relatório Mensal NÃO mudam (me avise se quiser a reposição lá também).
 
-O que entra:
-- helpers/servidor.js: iniciar({ via: "cookie" }) identifica o usuário pelo cookie (com Origin nos métodos que alteram dados).
-- isolamento-entre-ambientes.test.js e isolamento-escrita.test.js: aceitam o modo cookie (números de semente próprios).
-- isolamento-por-cookie.test.js e isolamento-escrita-por-cookie.test.js (novos): rodam os dois testes acima pelo cookie.
-  Têm trava contra "passar no vazio": exigem rotas devolvendo dados do próprio ambiente e, na escrita, menos de 20% de 401.
-- sessao-paridade-cabecalho-cookie.test.js (novo): para 18 perfis × ~200 rotas GET, cabeçalho e cookie têm que dar o MESMO
-  status e o mesmo conteúdo (rankings de /api/analytics/* e planilhas só comparam status/forma, porque empatam e variam sozinhos).
+Arquivos (copie para a mesma pasta no repositório):
+  backend/src/database/migracoes/0003_rps_hcs_reposicao.js   (novo)
+  backend/src/controllers/rsController.js
+  backend/tests/rs-hcs-reposicao.test.js                      (novo)
+  frontend/app/rs/rps/page.js
 
-Prova: reintroduzi de propósito o defeito do incidente (clientMiddleware ignorando o cookie). O teste antigo (cabeçalho) continuou
-verde; os três novos ficaram vermelhos. Defeito removido em seguida.
-
-Arquivos (copie para a mesma pasta, substituindo; os 3 "novos" são arquivos novos):
-  backend/tests/helpers/servidor.js
-  backend/tests/isolamento-entre-ambientes.test.js
-  backend/tests/isolamento-escrita.test.js
-  backend/tests/isolamento-por-cookie.test.js            (novo)
-  backend/tests/isolamento-escrita-por-cookie.test.js    (novo)
-  backend/tests/sessao-paridade-cabecalho-cookie.test.js (novo)
-
-Conferido: suíte completa 174/174 (com Pacote 28), lint sem avisos. A suíte fica ~4 min mais longa por causa dos testes pelo cookie.
+Conferido: suíte 179/179, lint sem avisos, next build ok.
