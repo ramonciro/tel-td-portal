@@ -1,7 +1,7 @@
 /** @type {import('next').NextConfig} */
 // Marcador de versão no rodapé do menu (21/10/2026): data do build e commit do deploy.
 const nextConfig = {
-  // O middleware repassa /api/* ao backend (cookie de sessão). Por padrão o Next só repassa 10 MB de corpo;
+  // O proxy (proxy.js) repassa /api/* ao backend (cookie de sessão). Por padrão o Next só repassa 10 MB de corpo;
   // o backend aceita uploads de até 25 MB, então o limite do proxy fica acima disso.
   experimental: { proxyClientMaxBodySize: "30mb" },
   env: {

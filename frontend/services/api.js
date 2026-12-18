@@ -1,6 +1,6 @@
 // O5 (04/12/2026): a sessão agora vai em cookie httpOnly (td_sessao), gravado pela API no login e enviado pelo navegador
 // sozinho. O token NÃO fica mais no localStorage. As chamadas vão para /api no próprio endereço do portal, e o
-// middleware.js repassa para a API (cookie de terceiros seria bloqueado pelos navegadores).
+// proxy.js repassa para a API (cookie de terceiros seria bloqueado pelos navegadores).
 const API_URL = "/api";
 
 // Há sessão quando o login guardou os dados do usuário (o token em si vai no cookie httpOnly, que o JavaScript não enxerga).

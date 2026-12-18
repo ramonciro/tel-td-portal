@@ -1,23 +1,27 @@
-PACOTE 24 - Padrão único de senha: fechando as brechas e mostrando quem está fora do padrão
+PACOTE 26 - Next 16: "middleware" vira "proxy" (some o aviso de recurso obsoleto)
 
-A regra já existia desde 14/11 (8 a 72 caracteres, com letra e número) e vale para criar usuário, redefinir, trocar e criar ambiente.
-O que faltava:
-1) "Portal@2026" (senha inicial antiga, igual para muita gente) passa no formato, mas todos conhecem. Agora:
-   - não vale como senha nova (mensagem: "Essa senha é conhecida por muita gente...");
-   - quem ainda entra com ela é obrigado a trocar no login (troca_senha_obrigatoria = 1).
-2) O script do primeiro administrador (bancoDoZero) aceitava 6 caracteres; agora usa o mesmo padrão.
-3) /admin/saude ganhou o cartão "Contas e senhas": contas com troca pendente, aguardando primeiro acesso (código) e
-   contas com senha guardada no formato antigo (sem proteção) — essas passam a ser protegidas no próximo login.
-   Só contagens: o banco guarda apenas o hash, então não dá para saber a senha de ninguém. Quem está fora do padrão
-   é marcado quando entra, e a troca é obrigatória.
-Nada de banco muda (sem migração) e nenhuma senha é alterada em lote.
+ATENÇÃO - 2 passos no GitHub, os dois são necessários:
+  1) ADICIONE  frontend/proxy.js  (arquivo novo deste zip)
+  2) APAGUE    frontend/middleware.js  (o antigo)
+Com os dois arquivos ao mesmo tempo o build da Vercel FALHA. O teste frontend-proxy.test.js avisa se esquecer de apagar.
+(No GitHub: abra frontend/middleware.js > ícone de lixeira "Delete file" > Commit. Pode ser no mesmo commit do upload.)
 
-Arquivos (copie para a mesma pasta, substituindo; o teste é novo):
-  backend/src/lib/politicaSenha.js
-  backend/src/scripts/bancoDoZero.js
-  backend/src/controllers/adminController.js   (só um comentário)
-  backend/src/index.js
-  backend/tests/politica-senha-conhecida.test.js   (novo)
-  frontend/app/admin/saude/page.js
+Comportamento: idêntico. Só mudou o nome do arquivo e da função (middleware -> proxy); roda em Node.js, como já rodava.
 
-Conferido: suíte 183/183, lint sem avisos, next build ok.
+Provado de ponta a ponta no computador (API real + Next em produção, repassando /api):
+- Login por cookie pelo repasse: grava td_sessao e as rotas autenticadas respondem 200 só com o cookie (401 sem ele).
+- CSRF: escrita com cookie sem Origin = 403; com a origem do portal = segue normal.
+- IP real: o backend recebe o IP do usuário (x-forwarded-for) quando o segredo confere; sem o segredo, usa o IP que vê.
+  Cabeçalhos x-td-ip / x-td-proxy forjados pelo navegador são descartados pelo repasse.
+- Upload: 12 MB chega ao backend; 16, 26 e 29 MB chegam e o backend responde "maior que 15 MB" (mensagem correta);
+  acima de 30 MB o repasse corta (erro 500 simples). Nenhum upload do portal passa de 25 MB, então não afeta ninguém.
+
+Arquivos:
+  frontend/proxy.js                      (novo; substitui o middleware.js)
+  frontend/next.config.js                (só um comentário)
+  frontend/services/api.js               (só um comentário)
+  backend/src/lib/ipProxy.js             (só um comentário)
+  backend/tests/frontend-proxy.test.js   (novo)
+  >>> APAGAR: frontend/middleware.js
+
+Conferido: next build sem aviso de middleware, lint sem avisos, suíte completa 186/186.

@@ -4,7 +4,7 @@
  * Com o repasse de /api pela Vercel, o Railway só enxerga o IP da Vercel (o mesmo para todo mundo). Isso quebraria o
  * limite de tentativas de login por IP (uma pessoa errando a senha bloquearia o site inteiro) e a Auditoria.
  *
- * Como resolve: o middleware do frontend (frontend/middleware.js) manda dois cabeçalhos — `x-td-proxy` (um segredo
+ * Como resolve: o proxy do frontend (frontend/proxy.js) manda dois cabeçalhos — `x-td-proxy` (um segredo
  * combinado, variável TD_PROXY_SEGREDO nos dois lados) e `x-td-ip` (o IP que a Vercel garante ser do cliente).
  * Só quando o segredo confere é que `req.ip` e `X-Forwarded-For` passam a valer o IP informado. Sem o segredo
  * (chamada direta ao Railway, segredo errado ou variável ausente) nada muda: continua valendo o IP que o Railway viu.
