@@ -57,6 +57,7 @@ async function main() {
 
   const pool = require("../lib/db");
   const { executarMigracoes } = require("../database/runner");
+  const { validarSenha } = require("../lib/politicaSenha");
 
   const [[{ n: existentes }]] = await pool.query(
     "SELECT COUNT(*) AS n FROM INFORMATION_SCHEMA.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_TYPE = 'BASE TABLE'"
@@ -96,8 +97,9 @@ async function main() {
   const email = (process.env.BOOTSTRAP_ADMIN_EMAIL || "").trim();
   const senha = process.env.BOOTSTRAP_ADMIN_SENHA || "";
   if (email || senha) {
-    if (!email || senha.length < 6) {
-      throw new Error("Para criar o administrador, defina BOOTSTRAP_ADMIN_EMAIL e BOOTSTRAP_ADMIN_SENHA (6+ caracteres).");
+    const erroSenha = validarSenha(senha);
+    if (!email || erroSenha) {
+      throw new Error(`Para criar o administrador, defina BOOTSTRAP_ADMIN_EMAIL e BOOTSTRAP_ADMIN_SENHA. ${erroSenha || ""}`.trim());
     }
     const bcrypt = require("bcryptjs");
     const nomeEmpresa = (process.env.BOOTSTRAP_EMPRESA_NOME || "Comércio").trim();

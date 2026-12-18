@@ -10,10 +10,17 @@
 const MIN = 8;
 const MAX = 72;
 const MENSAGEM = `A senha deve ter de ${MIN} a ${MAX} caracteres, com pelo menos uma letra e um número.`;
+const MENSAGEM_CONHECIDA = "Essa senha é conhecida por muita gente (era a senha inicial antiga do Portal). Escolha outra, só sua.";
+
+// Senhas iniciais antigas, compartilhadas entre muitas contas (17/12/2026). Passam no formato (letra + número, 8+), mas
+// qualquer pessoa que já recebeu uma conta sabe qual é: não valem como senha, e quem ainda entra com ela é obrigado a trocar.
+const SENHAS_CONHECIDAS = ["portal@2026"];
+const senhaConhecida = (senha) => SENHAS_CONHECIDAS.includes(String(senha || "").trim().toLowerCase());
 
 /** Devolve null se a senha está dentro do padrão; senão a mensagem para mostrar ao usuário. */
 function validarSenha(senha) {
   const s = typeof senha === "string" ? senha : "";
+  if (senhaConhecida(s)) return MENSAGEM_CONHECIDA;
   if (s.length < MIN || s.length > MAX) return MENSAGEM;
   if (!/[A-Za-zÀ-ÿ]/.test(s) || !/\d/.test(s)) return MENSAGEM;
   return null;
@@ -21,4 +28,4 @@ function validarSenha(senha) {
 
 const senhaDentroDoPadrao = (senha) => validarSenha(senha) === null;
 
-module.exports = { validarSenha, senhaDentroDoPadrao, MIN, MAX, MENSAGEM };
+module.exports = { validarSenha, senhaDentroDoPadrao, senhaConhecida, MIN, MAX, MENSAGEM };

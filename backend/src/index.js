@@ -2973,6 +2973,22 @@ app.get("/api/admin/saude", authRequired, requireSuperAdmin, async (req, res) =>
       else backupSituacao = "ok";
     }
 
+    // Contas e senhas (só contagens; o banco guarda apenas o hash, então não dá para saber a senha de ninguém).
+    let contas = null;
+    try {
+      const [[c]] = await pool.query(
+        `SELECT COUNT(*) AS ativas,
+                COALESCE(SUM(codigo_acesso IS NOT NULL), 0) AS aguardando_primeiro_acesso,
+                COALESCE(SUM(codigo_acesso IS NULL AND troca_senha_obrigatoria = 1), 0) AS troca_pendente,
+                COALESCE(SUM(codigo_acesso IS NULL AND senha NOT LIKE '$2%'), 0) AS senha_em_texto_plano
+           FROM usuarios WHERE ativo = 1`
+      );
+      contas = {
+        ativas: Number(c.ativas), aguardando_primeiro_acesso: Number(c.aguardando_primeiro_acesso),
+        troca_pendente: Number(c.troca_pendente), senha_em_texto_plano: Number(c.senha_em_texto_plano),
+      };
+    } catch (_) { /* contagem opcional */ }
+
     const jobsComProblema = jobs.filter((j) => j.situacao === "erro" || j.situacao === "atrasado").length;
     const migracoesComAviso = Boolean(
       migracoes.registrado && ((migracoes.legado && migracoes.legado.avisos > 0) || migracoes.alteradas_depois_de_aplicadas.length > 0)
@@ -3013,6 +3029,7 @@ app.get("/api/admin/saude", authRequired, requireSuperAdmin, async (req, res) =>
         limite_horas: 36,
         ultimo: bk.ultimo,
       },
+      contas,
       jobs,
       erros,
     });

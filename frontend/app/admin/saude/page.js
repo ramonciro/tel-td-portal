@@ -194,6 +194,20 @@ export default function SaudePage() {
                 )}
                 {dados.backup.em_execucao && <div style={cardSub}>Backup em andamento agora…</div>}
               </div>
+
+              {dados.contas && (
+                <div style={card}>
+                  <div style={cardTitulo}>Contas e senhas</div>
+                  <div style={cardValor}>{dados.contas.troca_pendente}</div>
+                  <div style={cardSub}>conta(s) com troca de senha pendente, de {dados.contas.ativas} ativas. O banco só guarda o hash: quem está fora do padrão é marcado quando entra, e é obrigado a trocar.</div>
+                  <div style={cardSub}>{dados.contas.aguardando_primeiro_acesso} aguardando o primeiro acesso (código).</div>
+                  {dados.contas.senha_em_texto_plano > 0 && (
+                    <div style={{ ...cardSub, color: colors.warningText }}>
+                      ⚠ {dados.contas.senha_em_texto_plano} conta(s) com senha guardada sem proteção (formato antigo). Passam a ser protegidas no próximo login.
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
 
             <section style={secao}>

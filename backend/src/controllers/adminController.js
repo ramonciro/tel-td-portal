@@ -201,7 +201,7 @@ async function createEmpresa(req, res) {
     // automaticamente (gerarSenha()) tinha um padrão de tamanho — uma senha
     // digitada manualmente aqui não passava por nenhuma validação, dava pra
     // criar um tenant com senha de administrador de 1 caractere só. Mesmo
-    // mínimo já usado em POST /auth/alterar-senha (6+ caracteres).
+    // padrão de senha do Portal (lib/politicaSenha: 8–72 caracteres, com letra e número).
     if (admin_senha && validarSenha(admin_senha)) {
       await conn.rollback(); conn.release();
       return res.status(400).json({ ok: false, message: validarSenha(admin_senha) });
