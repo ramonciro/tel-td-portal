@@ -1,27 +1,33 @@
-PACOTE 26 - Next 16: "middleware" vira "proxy" (some o aviso de recurso obsoleto)
+PACOTE 25 - index.js dividido em arquivos (3.103 -> 671 linhas). Nenhuma rota mudou.
 
-ATENÇÃO - 2 passos no GitHub, os dois são necessários:
-  1) ADICIONE  frontend/proxy.js  (arquivo novo deste zip)
-  2) APAGUE    frontend/middleware.js  (o antigo)
-Com os dois arquivos ao mesmo tempo o build da Vercel FALHA. O teste frontend-proxy.test.js avisa se esquecer de apagar.
-(No GitHub: abra frontend/middleware.js > ícone de lixeira "Delete file" > Commit. Pode ser no mesmo commit do upload.)
+ATENÇÃO: suba TODOS os 6 arquivos no MESMO commit (arraste a pasta backend inteira do zip).
+O novo index.js carrega os 5 arquivos novos; se subir só o index.js, o servidor não inicia ("Cannot find module").
 
-Comportamento: idêntico. Só mudou o nome do arquivo e da função (middleware -> proxy); roda em Node.js, como já rodava.
+O que foi feito (só organização; zero mudança de comportamento, de banco ou de tela):
+- 2.293 linhas saíram do index.js para 5 arquivos em backend/src/routes/, movidas SEM alterar o código
+  (conferido linha a linha: o corpo de cada arquivo é idêntico ao trecho original, só os caminhos "./" viraram "../").
+- Cada bloco foi para a MESMA posição de registro (a ordem das rotas importa: /:id captura o que vem depois).
+- 128 importações do index.js que ficaram sem uso foram removidas.
 
-Provado de ponta a ponta no computador (API real + Next em produção, repassando /api):
-- Login por cookie pelo repasse: grava td_sessao e as rotas autenticadas respondem 200 só com o cookie (401 sem ele).
-- CSRF: escrita com cookie sem Origin = 403; com a origem do portal = segue normal.
-- IP real: o backend recebe o IP do usuário (x-forwarded-for) quando o segredo confere; sem o segredo, usa o IP que vê.
-  Cabeçalhos x-td-ip / x-td-proxy forjados pelo navegador são descartados pelo repasse.
-- Upload: 12 MB chega ao backend; 16, 26 e 29 MB chegam e o backend responde "maior que 15 MB" (mensagem correta);
-  acima de 30 MB o repasse corta (erro 500 simples). Nenhum upload do portal passa de 25 MB, então não afeta ninguém.
+Onde ficou cada coisa:
+  usuariosRoutes.js               /api/usuarios (CRUD, exportação) e as travas de escopo/perfil/exclusão
+  treinamentosRoutes.js           /api/treinamentos/*, turma-aulas, presenca-aulas, salas, subtipos, reembolso-transporte
+  avaliacoesBibliotecaRoutes.js   presenças, avaliações/NPS, materiais avaliativos, biblioteca, trilhas, certificados, minhas-turmas
+  analyticsAdminRoutes.js         /api/analytics/* e /api/admin/empresas (Super Admin)
+  jobsConquistasSaudeRoutes.js    disparo manual dos jobs, conquistas, unificar supervisores, /api/admin/saude
+  index.js                        servidor, middlewares globais, health, auth, mounts e a subida da aplicação
+
+Provas: tests/rotas-inventario.test.js (lista COMPLETA de 634 itens: método, caminho, nº de middlewares e ordem) passou sem
+atualizar o baseline; suíte 186/186 (inclui os testes de isolamento entre ambientes, por cabeçalho e por cookie); lint sem
+avisos; servidor real iniciado e as rotas movidas respondem 401 sem login.
+
+Se algo der errado: no Railway, abra o deploy anterior e use Rollback; ou restaure o index.js antigo pelo histórico do
+GitHub e apague os 5 arquivos novos.
 
 Arquivos:
-  frontend/proxy.js                      (novo; substitui o middleware.js)
-  frontend/next.config.js                (só um comentário)
-  frontend/services/api.js               (só um comentário)
-  backend/src/lib/ipProxy.js             (só um comentário)
-  backend/tests/frontend-proxy.test.js   (novo)
-  >>> APAGAR: frontend/middleware.js
-
-Conferido: next build sem aviso de middleware, lint sem avisos, suíte completa 186/186.
+  backend/src/index.js                                 (substitui)
+  backend/src/routes/usuariosRoutes.js                 (novo)
+  backend/src/routes/treinamentosRoutes.js             (novo)
+  backend/src/routes/avaliacoesBibliotecaRoutes.js     (novo)
+  backend/src/routes/analyticsAdminRoutes.js           (novo)
+  backend/src/routes/jobsConquistasSaudeRoutes.js      (novo)
