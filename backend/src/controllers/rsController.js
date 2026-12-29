@@ -525,7 +525,8 @@ async function _periodoDaRequisicao(empresa_id, query) {
   const lido = rel.lerPeriodo(query, { obrigatorio: false });
   if (lido.erro) return lido;
   if (lido.periodo) return lido;
-  const [[r]] = await db.query("SELECT DATE_FORMAT(MAX(mes_referencia), '%Y-%m') AS ym FROM rps WHERE empresa_id = ?", [empresa_id]);
+  // 29/12/2026: RPs cadastradas para meses/anos futuros não deslocam o período padrão (último mês até hoje com RPs).
+  const [[r]] = await db.query("SELECT DATE_FORMAT(MAX(mes_referencia), '%Y-%m') AS ym FROM rps WHERE empresa_id = ? AND mes_referencia <= CURDATE()", [empresa_id]);
   const hoje = new Date();
   const ym = r?.ym || `${hoje.getFullYear()}-${String(hoje.getMonth() + 1).padStart(2, "0")}`;
   return { periodo: { de: ym, ate: ym, meses: 1 } };

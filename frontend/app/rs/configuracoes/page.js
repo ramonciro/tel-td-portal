@@ -67,7 +67,8 @@ export default function RSConfiguracoes() {
     } finally { setImportando(false); }
   };
 
-  const anos = Array.from({ length: 6 }, (_, i) => String(new Date().getFullYear() - i));
+  // 29/12/2026: antes só do ano atual para trás; agora também os 3 próximos anos (planilhas de RPs futuras).
+  const anos = Array.from({ length: 9 }, (_, i) => String(new Date().getFullYear() + 3 - i));
 
   return (
     <PortalShell title="Configurações R&S" subtitle="Importação de histórico e gestão de usuários do módulo">

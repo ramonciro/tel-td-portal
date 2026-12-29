@@ -25,10 +25,11 @@ export function mesLabel(mes, longo = false) {
   return `${nomes[Number(mm) - 1] || mm}${longo ? " " : "/"}${ano}`;
 }
 
-export function getMesesDisponiveis(n = 24) {
+// 29/12/2026: `futuros` meses à frente do mês atual (RPs planejadas para os próximos anos), depois `n` para trás.
+export function getMesesDisponiveis(n = 24, futuros = 24) {
   const hoje = new Date();
-  return Array.from({ length: n }, (_, i) => {
-    const d = new Date(hoje.getFullYear(), hoje.getMonth() - i, 1);
+  return Array.from({ length: n + futuros }, (_, i) => {
+    const d = new Date(hoje.getFullYear(), hoje.getMonth() + futuros - i, 1);
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
   });
 }

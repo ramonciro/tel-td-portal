@@ -26,10 +26,12 @@ function mesLabel(mes) {
   return `${MESES_NOME[mm] || mm}/${ano}`;
 }
 
+// 29/12/2026: inclui os próximos 24 meses — o R&S cadastra RPs de meses/anos futuros e, sem eles na lista,
+// a RP salva "sumia" (o filtro só mostrava até o mês atual). Mais recente primeiro.
 function getMesesDisponiveis() {
   const hoje = new Date();
-  return Array.from({ length: 18 }, (_, i) => {
-    const d = new Date(hoje.getFullYear(), hoje.getMonth() - i, 1);
+  return Array.from({ length: 24 + 18 + 1 }, (_, i) => {
+    const d = new Date(hoje.getFullYear(), hoje.getMonth() + 24 - i, 1);
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
   });
 }

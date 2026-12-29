@@ -1,33 +1,29 @@
-PACOTE 25 - index.js dividido em arquivos (3.103 -> 671 linhas). Nenhuma rota mudou.
+PACOTE 30 - R&S: RPs para os próximos meses e anos (29/12/2026)
 
-ATENÇÃO: suba TODOS os 6 arquivos no MESMO commit (arraste a pasta backend inteira do zip).
-O novo index.js carrega os 5 arquivos novos; se subir só o index.js, o servidor não inicia ("Cannot find module").
+PROBLEMA
+O R&S não conseguia trabalhar com RPs de 2027 em diante. O servidor sempre aceitou essas datas (provado em teste);
+o que travava era a tela: o filtro de Mês só mostrava do mês atual para trás, então a RP salva para 2027
+sumia da lista (parecia que não tinha cadastrado), e a importação de planilha só deixava escolher o ano atual
+e anteriores.
 
-O que foi feito (só organização; zero mudança de comportamento, de banco ou de tela):
-- 2.293 linhas saíram do index.js para 5 arquivos em backend/src/routes/, movidas SEM alterar o código
-  (conferido linha a linha: o corpo de cada arquivo é idêntico ao trecho original, só os caminhos "./" viraram "../").
-- Cada bloco foi para a MESMA posição de registro (a ordem das rotas importa: /:id captura o que vem depois).
-- 128 importações do index.js que ficaram sem uso foram removidas.
+O QUE MUDOU
+- Lista de RPs: o filtro de Mês agora inclui os próximos 24 meses.
+- Dashboard e Relatório do R&S: o seletor de mês também inclui os próximos 24 meses.
+- Configurações R&S > Importar: o Ano de referência agora vai até 3 anos à frente (antes: só até o ano atual).
+- Servidor: o período padrão do Dashboard (quando a consulta não informa o mês) passa a ser o último mês COM RPs
+  até hoje; RP futura não desloca mais esse padrão.
 
-Onde ficou cada coisa:
-  usuariosRoutes.js               /api/usuarios (CRUD, exportação) e as travas de escopo/perfil/exclusão
-  treinamentosRoutes.js           /api/treinamentos/*, turma-aulas, presenca-aulas, salas, subtipos, reembolso-transporte
-  avaliacoesBibliotecaRoutes.js   presenças, avaliações/NPS, materiais avaliativos, biblioteca, trilhas, certificados, minhas-turmas
-  analyticsAdminRoutes.js         /api/analytics/* e /api/admin/empresas (Super Admin)
-  jobsConquistasSaudeRoutes.js    disparo manual dos jobs, conquistas, unificar supervisores, /api/admin/saude
-  index.js                        servidor, middlewares globais, health, auth, mounts e a subida da aplicação
+COMO SUBIR (todos os 5 arquivos no mesmo commit, mantendo as pastas)
+ backend/src/controllers/rsController.js
+ backend/tests/rs-anos-futuros.test.js   (teste novo)
+ frontend/app/rs/rps/page.js
+ frontend/app/rs/configuracoes/page.js
+ frontend/components/RSRelatorios.js
+Sem migração. Rollback: deploy anterior no Railway e na Vercel.
 
-Provas: tests/rotas-inventario.test.js (lista COMPLETA de 634 itens: método, caminho, nº de middlewares e ordem) passou sem
-atualizar o baseline; suíte 186/186 (inclui os testes de isolamento entre ambientes, por cabeçalho e por cookie); lint sem
-avisos; servidor real iniciado e as rotas movidas respondem 401 sem login.
+TESTES
+Suíte do backend 190/190 (4 novos), lint do projeto limpo, build do frontend ok. O teste do período padrão
+falha sem a correção do servidor e passa com ela.
 
-Se algo der errado: no Railway, abra o deploy anterior e use Rollback; ou restaure o index.js antigo pelo histórico do
-GitHub e apague os 5 arquivos novos.
-
-Arquivos:
-  backend/src/index.js                                 (substitui)
-  backend/src/routes/usuariosRoutes.js                 (novo)
-  backend/src/routes/treinamentosRoutes.js             (novo)
-  backend/src/routes/avaliacoesBibliotecaRoutes.js     (novo)
-  backend/src/routes/analyticsAdminRoutes.js           (novo)
-  backend/src/routes/jobsConquistasSaudeRoutes.js      (novo)
+COMO CONFERIR DEPOIS DE SUBIR
+R&S > RPs > Nova RP com Mês de referência em 2027 > salvar > no filtro Mês, escolher o mês de 2027: a RP aparece.
