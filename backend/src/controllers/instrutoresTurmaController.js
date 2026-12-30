@@ -88,11 +88,11 @@ async function salvar(req, res) {
     }
     if (nomes.length > MAX_ADICIONAIS) return erro(res, 400, `No máximo ${MAX_ADICIONAIS} instrutores adicionais por turma.`);
 
-    // cada nome precisa ser um instrutor cadastrado no mesmo ambiente da turma
+    // cada nome precisa ser um instrutor (ou analista de conteúdo, que também conduz turma — 30/12/2026) do mesmo ambiente da turma
     if (nomes.length) {
       const [validos] = await pool.query(
         `SELECT TRIM(nome) AS nome FROM usuarios
-          WHERE LOWER(TRIM(perfil)) = 'instrutor'${turma.empresa_id ? " AND empresa_id = ?" : ""}
+          WHERE LOWER(TRIM(perfil)) IN ('instrutor', 'analista_conteudo')${turma.empresa_id ? " AND empresa_id = ?" : ""}
             AND LOWER(TRIM(nome)) IN (${nomes.map(() => "?").join(",")})`,
         turma.empresa_id ? [turma.empresa_id, ...nomes.map(chave)] : nomes.map(chave)
       );

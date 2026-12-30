@@ -634,7 +634,12 @@ function TreinamentosConteudo() {
   }, [clientes, isInstructor, perfil, clienteLogado]);
 
   const instrutores = useMemo(() => {
-    let list = usuarios.filter((x) => String(x.perfil || "").toLowerCase() === "instrutor");
+    // 30/12/2026: o analista de conteúdo também conduz/gere turmas — pode ser o responsável (campo "Instrutor") e instrutor adicional.
+    let list = usuarios.filter((x) => ["instrutor", "analista_conteudo"].includes(String(x.perfil || "").toLowerCase()));
+    // Quem não lista usuários (o próprio analista) recebe só o cadastro de instrutores: inclui o próprio nome para poder se escolher.
+    if (perfil === "analista_conteudo" && nomeLogado && !list.some((x) => x.nome === nomeLogado)) {
+      list = [...list, { id: "eu", nome: nomeLogado, perfil: "analista_conteudo", cliente: "" }];
+    }
     if (isInstructor) list = list.filter((x) => x.nome === nomeLogado);
     else if (perfil === "supervisor" && !global) list = list.filter((x) => temClienteEmComum(x.cliente, clienteLogado));
     return list.sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));

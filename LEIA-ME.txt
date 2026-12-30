@@ -1,19 +1,17 @@
-PACOTE 32 - Analista de conteúdo cria turmas
+PACOTE 33 - Analista de conteúdo como responsável pela turma
 Data: 30/12/2026
 
-COMO SUBIR: copie cada arquivo para o mesmo caminho no repositório e faça commit na main.
-Sem migração. Depois do deploy, o analista de conteúdo precisa dar Ctrl+F5 (ou sair e entrar).
+COMO SUBIR: copie cada arquivo para o mesmo caminho no repositório e faça commit na main. Sem migração.
+Depois do deploy: Ctrl+F5.
 
 O QUE MUDA
-- O analista de conteúdo passa a ver o botão "+ Criar nova turma" em Treinamentos (e o "+ Criar turma" que vem de
-  Necessidades) e a API aceita a criação por ele. A turma nasce no ambiente dele.
-- Ele já editava turma e gerenciava participantes, aulas e presença; isso não mudou.
-- Assistente de Treinamento continua sem criar turma (decisão 12): só edita.
-- Vincular RP de origem continua só da coordenação e da assistente.
+- Na criação/edição da turma, o campo "Instrutor" (responsável) passa a listar também os analistas de conteúdo.
+  Quem entra como analista de conteúdo (que não consegue listar usuários) vê o próprio nome na lista, além dos instrutores do cadastro.
+- "Instrutores adicionais" também aceita analista de conteúdo (a API só aceitava perfil instrutor).
 
 ARQUIVOS
-backend/src/routes/treinamentosRoutes.js
-backend/tests/analista-cria-turma.test.js   (novo)
-frontend/app/treinamentos/page.js
+backend/src/controllers/instrutoresTurmaController.js
+backend/tests/analista-cria-turma.test.js   (atualizado; substitui o do Pacote 32)
+frontend/app/treinamentos/page.js           (inclui a mudança do Pacote 32: botão Criar turma)
 
-TESTES: suíte do backend 196/196, lint limpo, next build ok.
+TESTES: suíte do backend 197/197, lint limpo, next build ok.

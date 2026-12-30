@@ -34,3 +34,24 @@ test("analista de conteúdo cria turma no próprio ambiente e consegue editá-la
   assert.equal((await api.post("/api/treinamentos", corpo(), { token: assist.token })).status, 403);
   assert.equal((await api.post("/api/treinamentos", corpo(), { token: trein.token })).status, 403);
 });
+
+test("analista de conteúdo pode ser o responsável (instrutor) e instrutor adicional da turma", async () => {
+  const e = await F.criarEmpresa();
+  const coord = await F.criarUsuario({ empresa_id: e.id, perfil: "coordenador" });
+  const analista = await F.criarUsuario({ empresa_id: e.id, perfil: "analista_conteudo", nome: "Marina Analista" });
+  const instr = await F.criarUsuario({ empresa_id: e.id, perfil: "instrutor", nome: "Paulo Instrutor" });
+
+  const c = await api.post("/api/treinamentos", corpo({ instrutor: analista.nome }), { token: analista.token });
+  assert.ok([200, 201].includes(c.status), c.texto);
+  const id = c.json.id || c.json.data?.id;
+  const [[t]] = await F.pool.query("SELECT instrutor FROM treinamentos WHERE id = ?", [id]);
+  assert.equal(t.instrutor, "Marina Analista");
+
+  // analista como instrutor ADICIONAL de uma turma conduzida por instrutor
+  const c2 = await api.post("/api/treinamentos", corpo({ instrutor: instr.nome }), { token: coord.token });
+  const id2 = c2.json.id || c2.json.data?.id;
+  const ad = await api.put(`/api/treinamentos/${id2}/instrutores`, { instrutores: [analista.nome] }, { token: coord.token });
+  assert.equal(ad.status, 200, ad.texto);
+  const inv = await api.put(`/api/treinamentos/${id2}/instrutores`, { instrutores: ["Fulano Inexistente"] }, { token: coord.token });
+  assert.equal(inv.status, 400);
+});
