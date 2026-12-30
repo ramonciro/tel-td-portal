@@ -221,6 +221,7 @@
  "GET /api/pessoas/ [1]",
  "GET /api/pessoas/localizar [2]",
  "GET /api/pessoas/repetidas [2]",
+ "GET /api/pessoas/divergencias [2]",
  "POST /api/pessoas/mesclar [2]",
  "POST /api/pessoas/trocar-na-turma [2]",
  "GET /api/pessoas/:id/turmas [2]",

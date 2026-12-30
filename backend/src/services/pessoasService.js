@@ -232,6 +232,23 @@ async function acharConflitoMatricula(conn, empresaId, { matricula, nome, cpf, c
   );
 }
 
+// 30/12/2026 — CPF da linha já é de uma pessoa cuja MATRÍCULA é outra e cujo NOME não se parece: o CPF e a
+// matrícula/nome da linha apontam para pessoas diferentes (CPF digitado errado, colado de outra linha, ou
+// matrícula trocada). Antes, o CPF "ganhava" em silêncio: a pessoa do cadastro era renomeada com o nome da
+// linha e a turma ficava com matrícula de uma e nome de outra. Mesma pessoa com matrícula nova (nome parecido)
+// continua passando. Quem chama deve recusar a linha e pedir conferência.
+async function acharConflitoCpfMatricula(conn, empresaId, { cpf, matricula, nome }) {
+  const cpfNorm = normalizarCpf(cpf);
+  const mat = matriculaParaComparar(matricula);
+  if (!cpfNorm || !mat) return null;
+  const [rows] = await conn.query(`SELECT * FROM pessoas WHERE empresa_id = ? AND cpf = ? LIMIT 1`, [empresaId, cpfNorm]);
+  const p = rows[0];
+  if (!p || !String(p.matricula || "").trim()) return null;
+  if (matriculaParaComparar(p.matricula) === mat) return null;
+  if (nomesParecidos(p.nome, nome)) return null;
+  return p;
+}
+
 /**
  * @param {{empresaId:number, nome:string, cpf?:string, matricula?:string, cliente?:string}} dados
  * @param {*} conn - pool ou connection de transação (mysql2); padrão: pool.
@@ -276,6 +293,11 @@ async function resolverPessoa({ empresaId, nome, cpf, matricula, cliente }, conn
       cpfNormalizado,
     ]);
     if (rows[0]) {
+      // Só a tela de participantes (vinculoAmplo) trata este conflito; os demais cadastros seguem como antes.
+      if (opcoes.vinculoAmplo && !opcoes.idPessoa) {
+        const conflitoCpf = await acharConflitoCpfMatricula(conn, empresaId, { cpf: cpfNormalizado, matricula: matriculaNormalizada, nome });
+        if (conflitoCpf) return { pessoa: null, criada: false, casadaPor: null, conflitoCpf };
+      }
       const pessoa = await atualizarRetrato(conn, rows[0], { nome, matricula: matriculaNormalizada, cliente });
       return { pessoa, criada: false, casadaPor: "cpf" };
     }
@@ -338,4 +360,4 @@ async function pessoaIdDoUsuario(userId, conn = pool) {
   return rows[0]?.pessoa_id || null;
 }
 
-module.exports = { resolverPessoa, normalizarCpf, normalizarNome, pessoaIdDoUsuario, matriculaParaComparar, nomeParaComparar, nomesParecidos, acharConflitoMatricula, gravarDadosDaPessoa };
+module.exports = { resolverPessoa, normalizarCpf, normalizarNome, pessoaIdDoUsuario, matriculaParaComparar, nomeParaComparar, nomesParecidos, acharConflitoMatricula, acharConflitoCpfMatricula, gravarDadosDaPessoa };

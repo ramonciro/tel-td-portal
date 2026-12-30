@@ -3,7 +3,7 @@ const db = require("../lib/db");
 const { comTransacao } = require("../lib/tx");
 const { usuarioTemAcessoAoCliente } = require("../lib/acessoCliente");
 const { tenantScopeFor } = require("../lib/tenantScope");
-const { resolverPessoa, pessoaIdDoUsuario, acharConflitoMatricula, gravarDadosDaPessoa, nomesParecidos, matriculaParaComparar: matriculaParaChave } = require("../services/pessoasService");
+const { resolverPessoa, pessoaIdDoUsuario, acharConflitoMatricula, acharConflitoCpfMatricula, gravarDadosDaPessoa, nomesParecidos, matriculaParaComparar: matriculaParaChave } = require("../services/pessoasService");
 const { garantirUsuarioTreinando } = require("../services/provisionamentoUsuariosService");
 const { condicaoIdentidade } = require("../lib/identidadeTreinando");
 const { ehSubtipoAvaliacaoTecnica } = require("../lib/subtipos");
@@ -380,6 +380,17 @@ async function importarParticipantesExcel(req, res) {
           });
           continue;
         }
+        // 30/12/2026 — CPF da linha é de uma pessoa com OUTRA matrícula e outro nome: CPF e matrícula apontam para
+        // pessoas diferentes. A linha é pulada (não há o que vincular); o usuário confere o CPF e a matrícula.
+        const conflitoCpf = await acharConflitoCpfMatricula(db, empresaIdPrev, { cpf: cpfLinha, matricula: matriculaLinha, nome });
+        if (conflitoCpf) {
+          conflitos.push({
+            linha: n, linha_excel: n + 1, nome, matricula: matriculaLinha, cliente: clienteLinha, tipo: "cpf",
+            pessoa: { id: conflitoCpf.id, nome: conflitoCpf.nome, matricula: conflitoCpf.matricula, cliente: conflitoCpf.cliente || null, cpf_final: conflitoCpf.cpf ? String(conflitoCpf.cpf).slice(-2) : null },
+            pode_vincular: false,
+          });
+          continue;
+        }
         // Mesma matrícula repetida na própria planilha com nomes que não se parecem (e sem CPF
         // para decidir): a segunda linha não entra — o importador não cria duas pessoas assim.
         const mat = matriculaParaChave(matriculaLinha);
@@ -481,6 +492,13 @@ async function importarParticipantesExcel(req, res) {
           }
           escolhida = conflito;
         }
+        if (!escolhida) {
+          const conflitoCpf = await acharConflitoCpfMatricula(conn, empresaIdTurma, { cpf: cpfLinha, matricula: matriculaLinha, nome });
+          if (conflitoCpf) {
+            ignoradas.push({ linha: numeroLinha, linha_excel: numeroLinha + 1, nome, motivo: `o CPF desta linha já é de "${conflitoCpf.nome}" (matrícula ${conflitoCpf.matricula}), mas a planilha traz a matrícula ${matriculaLinha}; confira CPF e matrícula` });
+            continue;
+          }
+        }
         const resolvida = await resolverPessoa(
           { empresaId: empresaIdTurma, nome: escolhida ? escolhida.nome : nome, cpf: cpfLinha || (escolhida ? escolhida.cpf : null), matricula: escolhida ? (escolhida.matricula || matriculaLinha) : matriculaLinha, cliente: clienteLinha },
           conn,
@@ -488,6 +506,10 @@ async function importarParticipantesExcel(req, res) {
             ? { vinculoAmplo: true, idPessoa: escolhida.id, manterNome: true }
             : { vinculoAmplo: true }
         );
+        if (resolvida.conflitoCpf) {
+          ignoradas.push({ linha: numeroLinha, linha_excel: numeroLinha + 1, nome, motivo: `o CPF desta linha já é de "${resolvida.conflitoCpf.nome}" (matrícula ${resolvida.conflitoCpf.matricula}); confira CPF e matrícula` });
+          continue;
+        }
         if (resolvida.ambigua) {
           ignoradas.push({ linha: numeroLinha, nome, motivo: `há ${resolvida.ambigua.length} pessoas com este nome; informe matrícula ou CPF` });
           continue;
@@ -1039,6 +1061,14 @@ async function createParticipanteTreinamento(req, res) {
       db,
       { vinculoAmplo: true, idPessoa: pessoaEscolhida?.id || null, manterNome: !!pessoaEscolhida }
     );
+    if (resolvida.conflitoCpf) {
+      const c = resolvida.conflitoCpf;
+      return recusarParticipante(
+        req, res, 409,
+        `O CPF informado já é de "${c.nome}" (matrícula ${c.matricula}), mas a matrícula informada é ${matriculaTrim} e o nome é outro — cadastro nº ${c.id}. Confira o CPF e a matrícula antes de incluir.`,
+        { conflito_cpf: true, pessoa_existente: { id: c.id, nome: c.nome, matricula: c.matricula, cliente: c.cliente } }
+      );
+    }
     if (resolvida.ambigua) {
       return recusarParticipante(
         req, res, 409,

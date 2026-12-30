@@ -633,6 +633,14 @@ export default function ParticipantesTurmaPage() {
                                 <strong>{c.pessoa.nome}</strong><br />
                                 <span style={{ color: "#94a3b8", fontSize: 12 }}>mesma matrícula na linha {c.linha_anterior_excel} da planilha</span>
                               </>
+                            ) : c.tipo === "cpf" ? (
+                              <>
+                                <strong>{c.pessoa.nome}</strong><br />
+                                <span style={{ color: "#94a3b8", fontSize: 12 }}>
+                                  o CPF da linha é desta pessoa, com matrícula {c.pessoa.matricula}{c.pessoa.cpf_final ? ` (CPF final ${c.pessoa.cpf_final})` : ""}
+                                  {c.pessoa.id ? (<> · <a href={`/pessoas/${c.pessoa.id}`} target="_blank" rel="noreferrer" style={{ color: colors.primary || "#1d4ed8" }}>abrir cadastro nº {c.pessoa.id}</a></>) : null}
+                                </span>
+                              </>
                             ) : (
                               <>
                                 <strong>{c.pessoa.nome}</strong><br />
@@ -660,7 +668,9 @@ export default function ParticipantesTurmaPage() {
                               <span style={{ fontSize: 12, color: "#64748b" }}>
                                 {c.tipo === "planilha"
                                   ? "Será pulada. Corrija a matrícula na planilha."
-                                  : "Será pulada. A pessoa é de outro cliente: peça à coordenação."}
+                                  : c.tipo === "cpf"
+                                    ? "Será pulada. CPF e matrícula apontam para pessoas diferentes: confira os dois na planilha."
+                                    : "Será pulada. A pessoa é de outro cliente: peça à coordenação."}
                               </span>
                             )}
                           </td>

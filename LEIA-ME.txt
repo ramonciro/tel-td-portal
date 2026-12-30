@@ -1,19 +1,33 @@
-PACOTE 32 - Analista de conteúdo cria turmas
+PACOTE 31 - Matrículas trocadas nas turmas: travas e relatório
 Data: 30/12/2026
 
-COMO SUBIR: copie cada arquivo para o mesmo caminho no repositório e faça commit na main.
-Sem migração. Depois do deploy, o analista de conteúdo precisa dar Ctrl+F5 (ou sair e entrar).
+COMO SUBIR: copie cada arquivo para o mesmo caminho no repositório (substitui o existente) e faça commit na main.
+Sem migração de banco. Railway e Vercel fazem o deploy sozinhos. Depois, Ctrl+F5.
 
 O QUE MUDA
-- O analista de conteúdo passa a ver o botão "+ Criar nova turma" em Treinamentos (e o "+ Criar turma" que vem de
-  Necessidades) e a API aceita a criação por ele. A turma nasce no ambiente dele.
-- Ele já editava turma e gerenciava participantes, aulas e presença; isso não mudou.
-- Assistente de Treinamento continua sem criar turma (decisão 12): só edita.
-- Vincular RP de origem continua só da coordenação e da assistente.
+1) CPF x matrícula (importação de planilha, conferir antes e inclusão manual de participante):
+   se o CPF da linha já é de uma pessoa com OUTRA matrícula e OUTRO nome, a linha é recusada/pulada
+   com a mensagem "o CPF é de X (matrícula Y); confira CPF e matrícula".
+   Antes o CPF "ganhava" em silêncio: o cadastro era renomeado com o nome da planilha e a turma
+   ficava com a matrícula de uma pessoa e o nome de outra.
+   Mesma pessoa continua entrando (nome parecido, ou matrícula igual).
+2) Localizar pessoa > Corrigir cadastro: a nova matrícula só é copiada para as linhas de turma que tinham a
+   matrícula antiga (ou nenhuma). Linha com outra matrícula é preservada e contada na resposta.
+3) Novo relatório (somente leitura): em Localizar pessoa > aba "Matrículas repetidas", botão
+   "Baixar divergências turma x cadastro (Excel)". Duas abas:
+   - linhas de turma cuja matrícula é diferente da matrícula do cadastro;
+   - pessoas ligadas a nomes que não se parecem entre as turmas (possível fusão de homônimos).
+   Disponível para coordenador e assistente de treinamento.
 
 ARQUIVOS
-backend/src/routes/treinamentosRoutes.js
-backend/tests/analista-cria-turma.test.js   (novo)
-frontend/app/treinamentos/page.js
+backend/src/services/pessoasService.js
+backend/src/controllers/treinamentoParticipantesController.js
+backend/src/controllers/pessoasAcoesController.js
+backend/src/controllers/pessoasDivergenciasController.js   (novo)
+backend/src/routes/pessoasRoutes.js
+backend/tests/matriculas-travas.test.js                    (novo)
+backend/tests/rotas-inventario.baseline.json
+frontend/app/pessoas/page.js
+frontend/app/turma/[id]/participantes/page.js
 
-TESTES: suíte do backend 196/196, lint limpo, next build ok.
+TESTES: suíte do backend 195/195, lint limpo, next build ok.

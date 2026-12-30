@@ -181,18 +181,32 @@ async function corrigir(req, res) {
 
     // Matrícula e CPF também são copiados nas linhas das turmas (relatórios e exportações leem dali).
     // O nome NÃO é copiado: o histórico da turma é ligado a ele (ver cabeçalho).
-    const copias = [];
-    const copiasParams = [];
-    if ("matricula" in mudou) { copias.push("matricula = ?"); copiasParams.push(mudou.matricula); }
-    if ("cpf" in mudou) { copias.push("cpf = ?"); copiasParams.push(mudou.cpf); }
+    // 30/12/2026: a matrícula só é copiada nas linhas que tinham a matrícula ANTIGA da pessoa (ou nenhuma). Linha com
+    // outra matrícula pertence a outra pessoa que ficou ligada a este cadastro por engano; sobrescrevê-la espalharia o
+    // erro pelas turmas. Essas linhas ficam como estão e são contadas na resposta para a coordenação conferir.
+    const escopoTurma = `pessoa_id = ? AND treinamento_id IN (SELECT id FROM treinamentos WHERE empresa_id = ?)`;
     let linhasTurma = 0;
-    if (copias.length) {
+    let linhasOutraMatricula = 0;
+    if ("matricula" in mudou) {
+      const antiga = matriculaParaComparar(atual.matricula);
+      const vazia = `(matricula IS NULL OR TRIM(matricula) = '')`;
+      const dela = antiga ? ` OR UPPER(TRIM(matricula)) = ? OR UPPER(TRIM(LEADING '0' FROM TRIM(matricula))) = ?` : "";
+      const extra = antiga ? [antiga, antiga] : [];
       const [up] = await conn.query(
-        `UPDATE treinamento_participantes SET ${copias.join(", ")}
-          WHERE pessoa_id = ? AND treinamento_id IN (SELECT id FROM treinamentos WHERE empresa_id = ?)`,
-        [...copiasParams, id, req.empresaId]
+        `UPDATE treinamento_participantes SET matricula = ? WHERE ${escopoTurma} AND (${vazia}${dela})`,
+        [mudou.matricula, id, req.empresaId, ...extra]
       );
-      linhasTurma = up.affectedRows;
+      linhasTurma += up.affectedRows;
+      const [[sobra]] = await conn.query(
+        `SELECT COUNT(*) AS n FROM treinamento_participantes WHERE ${escopoTurma} AND NOT (${vazia}${dela})
+            AND UPPER(TRIM(COALESCE(matricula, ''))) <> UPPER(TRIM(?))`,
+        [id, req.empresaId, ...extra, mudou.matricula || ""]
+      );
+      linhasOutraMatricula = Number(sobra.n) || 0;
+    }
+    if ("cpf" in mudou) {
+      const [up] = await conn.query(`UPDATE treinamento_participantes SET cpf = ? WHERE ${escopoTurma}`, [mudou.cpf, id, req.empresaId]);
+      if (!("matricula" in mudou)) linhasTurma += up.affectedRows;
     }
     await conn.commit();
 
@@ -202,7 +216,7 @@ async function corrigir(req, res) {
       resumo: `${req.user?.nome || "Alguém"} corrigiu o cadastro de "${atual.nome}": ${Object.keys(mudou).join(", ")}`,
       dadosAntes: pessoaVisivel(atual), dadosDepois: pessoaVisivel(depois), ip: req.ip,
     });
-    return res.json({ ok: true, alterado: true, pessoa: pessoaVisivel(depois), linhas_de_turma_atualizadas: linhasTurma, nome_nas_turmas_mantido: "nome" in mudou });
+    return res.json({ ok: true, alterado: true, pessoa: pessoaVisivel(depois), linhas_de_turma_atualizadas: linhasTurma, linhas_de_turma_com_outra_matricula: linhasOutraMatricula, nome_nas_turmas_mantido: "nome" in mudou });
   } catch (e) {
     try { await conn.rollback(); } catch {}
     console.error("[pessoas.corrigir]", e.message || e);

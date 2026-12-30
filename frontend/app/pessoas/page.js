@@ -17,7 +17,7 @@ import { useRouter } from "next/navigation";
 import PortalShell from "../../components/PortalShell";
 import PageHero from "../../components/PageHero";
 import PessoaAcoes from "../../components/PessoaAcoes";
-import { apiFetch, getStoredUser } from "../../services/api";
+import { apiDownload, apiFetch, getStoredUser } from "../../services/api";
 import { colors, radius } from "../../lib/theme";
 import { formatDateBR } from "../../lib/date";
 
@@ -161,6 +161,19 @@ function AbaRepetidas({ podeAgir }) {
   const [carregando, setCarregando] = useState(true);
   const [erro, setErro] = useState("");
   const [filtro, setFiltro] = useState("pessoas_diferentes");
+  const [baixando, setBaixando] = useState(false);
+
+  // 30/12/2026 — turma x cadastro: linhas de turma com matrícula diferente da do cadastro e pessoas com nomes diferentes.
+  const baixarDivergencias = async () => {
+    try {
+      setBaixando(true); setErro("");
+      await apiDownload("/pessoas/divergencias?formato=xlsx", "divergencias-matriculas-turmas.xlsx");
+    } catch (e) {
+      setErro(e.message || "Não foi possível baixar o relatório.");
+    } finally {
+      setBaixando(false);
+    }
+  };
 
   const carregar = useCallback(async () => {
     try {
@@ -196,6 +209,9 @@ function AbaRepetidas({ podeAgir }) {
               <button key={k} onClick={() => setFiltro(k)} style={filtro === k ? btnAba : btnAbaOff}>{rotulo}</button>
             ))}
             <button onClick={carregar} style={btnAbaOff}>↻ Atualizar</button>
+            <button onClick={baixarDivergencias} disabled={baixando} style={btnAbaOff} title="Linhas de turma com matrícula diferente da do cadastro e pessoas ligadas a nomes diferentes">
+              {baixando ? "Gerando…" : "⬇ Baixar divergências turma × cadastro (Excel)"}
+            </button>
           </div>
           {dados.cortado && <div style={alertaAviso}>Há mais grupos do que o limite da tela; resolva os primeiros e atualize.</div>}
           {grupos.length === 0 && <div style={cartao}>Nenhuma matrícula repetida nesta categoria. ✓</div>}

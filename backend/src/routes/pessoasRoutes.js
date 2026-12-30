@@ -4,6 +4,7 @@ const controller = require("../controllers/pessoasController");
 const exclusao = require("../controllers/pessoasExclusaoController");
 const localizarCtrl = require("../controllers/pessoasLocalizarController");
 const acoes = require("../controllers/pessoasAcoesController");
+const divergenciasCtrl = require("../controllers/pessoasDivergenciasController");
 const { authorizeRoles } = require("../middlewares/auth");
 
 // authRequired já é aplicado no mount (index.js), igual ao padrão de
@@ -17,6 +18,8 @@ router.get("/", controller.buscar);
 // (matrícula/CPF de outra pessoa, mesma matrícula repetida). Declaradas ANTES de "/:id".
 router.get("/localizar", authorizeRoles("coordenador", "assistente_treinamento"), localizarCtrl.localizar);
 router.get("/repetidas", authorizeRoles("coordenador", "assistente_treinamento"), localizarCtrl.repetidas);
+// 30/12/2026: matrícula/nome da turma x cadastro (somente leitura, Excel com ?formato=xlsx).
+router.get("/divergencias", authorizeRoles("coordenador", "assistente_treinamento"), divergenciasCtrl.divergencias);
 
 // Ações da "Localizar pessoa" (03/12/2026) — só coordenação (super_admin passa). Declaradas ANTES de "/:id".
 router.post("/mesclar", authorizeRoles("coordenador"), acoes.mesclar);
