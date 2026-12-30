@@ -1,29 +1,19 @@
-PACOTE 30 - R&S: RPs para os próximos meses e anos (29/12/2026)
+PACOTE 32 - Analista de conteúdo cria turmas
+Data: 30/12/2026
 
-PROBLEMA
-O R&S não conseguia trabalhar com RPs de 2027 em diante. O servidor sempre aceitou essas datas (provado em teste);
-o que travava era a tela: o filtro de Mês só mostrava do mês atual para trás, então a RP salva para 2027
-sumia da lista (parecia que não tinha cadastrado), e a importação de planilha só deixava escolher o ano atual
-e anteriores.
+COMO SUBIR: copie cada arquivo para o mesmo caminho no repositório e faça commit na main.
+Sem migração. Depois do deploy, o analista de conteúdo precisa dar Ctrl+F5 (ou sair e entrar).
 
-O QUE MUDOU
-- Lista de RPs: o filtro de Mês agora inclui os próximos 24 meses.
-- Dashboard e Relatório do R&S: o seletor de mês também inclui os próximos 24 meses.
-- Configurações R&S > Importar: o Ano de referência agora vai até 3 anos à frente (antes: só até o ano atual).
-- Servidor: o período padrão do Dashboard (quando a consulta não informa o mês) passa a ser o último mês COM RPs
-  até hoje; RP futura não desloca mais esse padrão.
+O QUE MUDA
+- O analista de conteúdo passa a ver o botão "+ Criar nova turma" em Treinamentos (e o "+ Criar turma" que vem de
+  Necessidades) e a API aceita a criação por ele. A turma nasce no ambiente dele.
+- Ele já editava turma e gerenciava participantes, aulas e presença; isso não mudou.
+- Assistente de Treinamento continua sem criar turma (decisão 12): só edita.
+- Vincular RP de origem continua só da coordenação e da assistente.
 
-COMO SUBIR (todos os 5 arquivos no mesmo commit, mantendo as pastas)
- backend/src/controllers/rsController.js
- backend/tests/rs-anos-futuros.test.js   (teste novo)
- frontend/app/rs/rps/page.js
- frontend/app/rs/configuracoes/page.js
- frontend/components/RSRelatorios.js
-Sem migração. Rollback: deploy anterior no Railway e na Vercel.
+ARQUIVOS
+backend/src/routes/treinamentosRoutes.js
+backend/tests/analista-cria-turma.test.js   (novo)
+frontend/app/treinamentos/page.js
 
-TESTES
-Suíte do backend 190/190 (4 novos), lint do projeto limpo, build do frontend ok. O teste do período padrão
-falha sem a correção do servidor e passa com ela.
-
-COMO CONFERIR DEPOIS DE SUBIR
-R&S > RPs > Nova RP com Mês de referência em 2027 > salvar > no filtro Mês, escolher o mês de 2027: a RP aparece.
+TESTES: suíte do backend 196/196, lint limpo, next build ok.

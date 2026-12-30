@@ -412,11 +412,12 @@ function TreinamentosConteudo() {
   const clienteLogado = usuario?.cliente || "";
   const nomeLogado = usuario?.nome || "";
   const global = isGlobalUser(clienteLogado);
-  const canCreate = hasSomeRole(usuario, ["coordenador", "supervisor", "instrutor"]);
+  const canCreate = hasSomeRole(usuario, ["coordenador", "supervisor", "instrutor", "analista_conteudo"]); // analista de conteúdo cria turma desde 30/12/2026
   // Decisão 12: a Assistente de Treinamento pode editar turma de qualquer
   // tenant nesta tela, mas não cria turma nova (ela atua sobre turmas já
   // existentes de clientes que não são o dela — ver entityCrud.js,
   // createMiddlewares desta rota não inclui assistente_treinamento).
+  // O analista de conteúdo cria e edita (30/12/2026).
   const canEdit = hasSomeRole(usuario, ["coordenador", "supervisor", "instrutor", "assistente_treinamento", "analista_conteudo"]);
   const canDelete = hasSomeRole(usuario, ["coordenador"]);
   const isInstructor = perfil === "instrutor";

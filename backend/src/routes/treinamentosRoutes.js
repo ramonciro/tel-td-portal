@@ -672,7 +672,8 @@ app.use(
     ],
     orderBy: "id DESC",
     listMiddlewares: [authRequired, authorizeRoles("coordenador", "supervisor", "instrutor", "treinando", "assistente_treinamento", "analista_conteudo")],
-    createMiddlewares: [authRequired, authorizeRoles("coordenador", "supervisor", "instrutor")],
+    // 30/12/2026: o analista de conteúdo também cria turma (já edita e gere participantes/aulas/presença). A assistente continua sem criar (decisão 12).
+    createMiddlewares: [authRequired, authorizeRoles("coordenador", "supervisor", "instrutor", "analista_conteudo")],
     updateMiddlewares: [authRequired, authorizeRoles("coordenador", "supervisor", "instrutor", "assistente_treinamento", "analista_conteudo")],
     deleteMiddlewares: [authRequired, authorizeRoles("coordenador")],
     auditoria: {
